@@ -85,7 +85,7 @@ func (uc *UserController) HandleSignIn(c *gin.Context) {
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
 
-	err := uc.Collection.FindOne(ctx, bson.M{"email": loginRequest.Email}).Decode(&user)
+	err := uc.Collection.FindOne(ctx, bson.M{"email": loginRequest.Email}).Decode(&user) //decode convert result from DD to struct
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 		return
@@ -137,13 +137,52 @@ func (uc *UserController) HandleSignIn(c *gin.Context) {
 
 // getUser
 func (uc *UserController) HandleGetUser(c *gin.Context) {
-	_, exists := c.Get("user")
+	userId, exists := c.Get("user")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
+		return
+	}
+	ctx, cancel := utils.MongoCtx()
+	defer cancel()
+	userIdHex, err := primitive.ObjectIDFromHex(userId.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ObjectID format"})
+		return
+	}
+	result := uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex})
+	if err := result.Err(); err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "User authenticated",
+		"status":  "ok",
+	})
+}
+
+func (uc *UserController) HandleLogout(c *gin.Context) {
+	c.SetCookie(
+		"access_token",
+		"",
+		-1,    // MaxAge < 0 => delete
+		"/",   // Same path as when it was set
+		"",    // Same domain
+		false, // Same Secure
+		false, // Same HttpOnly
+	)
+
+	c.SetCookie(
+		"refresh_token",
+		"",
+		-1,
+		"api/auth/refetch-token",
+		"",
+		false,
+		false,
+	)
+
+	c.JSON(200, gin.H{
+		"message": "Logged out and all cookies cleared.",
 	})
 }

@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/exhaustive-deps */
+/* eslint-disable @typescript-eslint/no-unused-vars */
 "use client";
 
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
@@ -13,6 +13,8 @@ import { useMutation } from "@tanstack/react-query";
 import { fetcher } from "@/app/api/useApi";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/store/auth";
+import AuthImagePattern from "@/app/common/components/imagePattern";
+import toast, { Toaster } from "react-hot-toast";
 
 type LoginRequest = {
   email: string;
@@ -42,33 +44,33 @@ export default function LoginPage() {
   } = useForm({
     mode: "onChange",
     resolver: yupResolver(schemaLogin),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "minh2@gmail.com", password: "12345678" },
   });
 
   const handleSubmitForm = (values: { email: string; password: string }) => {
     mutate(values, {
       onSuccess: (data) => {
         if (data) {
+          toast.success("Login successful");
           setIsLoggedIn(true);
         }
       },
-      onError: (error) => {
-        console.log("🚀 ~ handleSubmitForm ~ error:", error);
+      onError: () => {
+        toast.error("Login fail");
       },
     });
   };
 
-  useEffect(() => {
-    if (isLoggedIn) {
-      router.push("/");
-    }
-  }, [isLoggedIn]);
+  // useEffect(() => {
+  //   if (isLoggedIn) {
+  //     router.push("/");
+  //   }
+  // }, [isLoggedIn]);
 
   return (
-    <div className="h-screen grid ">
+    <div className="h-screen w-full grid grid-cols-2">
       <div className="flex flex-col justify-center items-center p-6 sm:p-12">
         <div className="w-full max-w-md space-y-8">
-          {/* Logo */}
           <div className="text-center mb-8">
             <div className="flex flex-col items-center gap-2 group">
               <div
@@ -174,6 +176,7 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+      <AuthImagePattern title="Join our community" subtitle="sub" />
     </div>
   );
 }

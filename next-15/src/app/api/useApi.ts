@@ -30,7 +30,7 @@ export async function fetcher<T = any>(
   url: string,
   options: FetcherOptions = {}
 ): Promise<T> {
-  const { method = "GET", body } = options;
+  const { method = "POST", body = {} } = options;
   const signed = body ? generateSignature(body) : null;
   const response = await fetch(`${BASE_URL}${url}`, {
     method,

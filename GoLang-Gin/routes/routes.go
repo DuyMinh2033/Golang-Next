@@ -24,7 +24,16 @@ func RegisterRoutes(r *gin.Engine) {
 	{
 		user.POST("/sign-in", userController.HandleSignIn)
 		user.POST("/sign-up", userController.HandleSignUp)
-		user.GET("/get-user", middleware.AuthMiddleware(), userController.HandleGetUser)
-		user.GET("/refetch-token", controllers.RefreshToken)
+		user.POST("/get-user", middleware.AuthMiddleware(), userController.HandleGetUser)
+		user.POST("/refetch-token", controllers.RefreshToken)
+		user.POST(("/logout"), userController.HandleLogout)
 	}
+
+	messageController := controllers.NewMessageController()
+	message := api.Group("/message")
+	{
+		message.POST("/send-message", middleware.AuthMiddleware(), messageController.HandleSendMessage)
+		message.POST("/get-contacts", middleware.AuthMiddleware(), messageController.HandleGetUserContacts)
+	}
+
 }
