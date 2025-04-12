@@ -1,0 +1,25 @@
+package main
+
+import (
+	"ProjectGo/middleware"
+	"ProjectGo/routes"
+	"ProjectGo/utils"
+	"time"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	utils.InitLoadEnv()
+	utils.InitMongoDB(utils.GetEnv("MONGO_URI"))
+
+	rdb := utils.InitConnectRedis()
+
+	r := gin.Default()
+	r.Use(utils.SetupCORS())
+	r.Use(middleware.RateLimitMiddleware(rdb, 100, 1*time.Minute))
+	// r.Use(middleware.VerifySignature())
+
+	routes.RegisterRoutes(r)
+	r.Run("localhost:9000")
+}
