@@ -44,7 +44,7 @@ export default function LoginPage() {
   } = useForm({
     mode: "onChange",
     resolver: yupResolver(schemaLogin),
-    defaultValues: { email: "minh2@gmail.com", password: "12345678" },
+    defaultValues: { email: "minh@gmail.com", password: "123" },
   });
 
   const handleSubmitForm = (values: { email: string; password: string }) => {
@@ -60,12 +60,6 @@ export default function LoginPage() {
       },
     });
   };
-
-  // useEffect(() => {
-  //   if (isLoggedIn) {
-  //     router.push("/");
-  //   }
-  // }, [isLoggedIn]);
 
   return (
     <div className="h-screen w-full grid grid-cols-2">

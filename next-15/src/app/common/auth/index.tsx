@@ -10,7 +10,7 @@ export default function AuthSync() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["get-user"],
     queryFn: async () => await fetcher("/auth/get-user"),
-    retry: 1,
+    retry: 0,
   });
   const { setIsLoggedIn } = useAuthStore();
 

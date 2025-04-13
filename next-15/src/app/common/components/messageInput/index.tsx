@@ -1,0 +1,117 @@
+import { useRef, useState, ChangeEvent } from "react";
+import { Image as IMG, Send, X } from "lucide-react";
+import toast from "react-hot-toast";
+import Image from "next/image";
+import { Controller, useFormContext } from "react-hook-form";
+
+export interface FormValues {
+  text: string;
+  image: string | null;
+}
+
+type MessageInputPropsType = {
+  onSendMessage: ({ text, image }: FormValues) => void;
+};
+const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
+  const { handleSubmit, control, watch, setValue } =
+    useFormContext<FormValues>();
+
+  const text = watch("text");
+
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+
+    if (!file || !file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64String = reader.result as string;
+      setImagePreview(base64String);
+      setValue("image", base64String);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const removeImage = () => {
+    setImagePreview(null);
+    setValue("image", null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  return (
+    <div className="p-4 w-full">
+      {imagePreview && (
+        <div className="mb-3 flex items-center gap-2">
+          <div className="relative">
+            <Image
+              src={imagePreview}
+              height={500}
+              width={500}
+              alt="Preview"
+              className="w-20 h-20 object-cover rounded-lg border border-zinc-700"
+            />
+            <button
+              onClick={removeImage}
+              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-base-300 flex items-center justify-center"
+              type="button"
+            >
+              <X className="size-3" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSubmit(onSendMessage)}
+        className="flex items-center gap-2"
+      >
+        <div className="flex-1 flex gap-2">
+          <Controller
+            name="text"
+            control={control}
+            render={({ field }) => (
+              <input
+                type="text"
+                className="w-full input input-bordered rounded-lg input-sm sm:input-md"
+                placeholder="Type a message..."
+                {...field}
+              />
+            )}
+          />
+
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            ref={fileInputRef}
+            onChange={handleImageChange}
+          />
+
+          <button
+            type="button"
+            className={`hidden sm:flex btn btn-circle ${
+              imagePreview ? "text-emerald-500" : "text-zinc-400"
+            }`}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <IMG size={20} />
+          </button>
+        </div>
+        <button
+          type="submit"
+          className="btn btn-sm btn-circle"
+          disabled={!text.trim()}
+        >
+          <Send size={22} />
+        </button>
+      </form>
+    </div>
+  );
+};
+
+export default MessageInput;

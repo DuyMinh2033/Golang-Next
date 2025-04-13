@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"ProjectGo/constants"
 	"ProjectGo/models"
 	"ProjectGo/utils"
 	"context"
@@ -37,7 +38,6 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
 		return
 	}
-
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid input"})
 		return
@@ -55,8 +55,8 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		return
 	}
 
-	if input.Text == "" && input.Image == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Message must have text or image"})
+	if input.Text == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Message must have text"})
 		return
 	}
 
@@ -66,12 +66,13 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		ReceiverID: receiverObjID,
 		Text:       input.Text,
 		Image:      input.Image,
+		CreatedAt:  time.Now(),
 	}
 
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
 	res, err := mc.Collection.InsertOne(ctx, msg)
-	fmt.Println("error s", err)
+
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Insert failed"})
 		return
@@ -154,4 +155,58 @@ func (mc *MessageController) HandleGetUserContacts(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"contacts": contacts})
+}
+
+type RequestGetConversationDetails struct {
+	ReceiverId string `json:"receiverId"`
+}
+
+func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
+	var request RequestGetConversationDetails
+	if !constants.BindJSONOrAbort(c, &request) {
+		return
+	}
+
+	receiverId, err := primitive.ObjectIDFromHex(request.ReceiverId)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid receiverId"})
+		return
+	}
+
+	rawUserID, exists := c.Get("user")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
+		return
+	}
+
+	userID, err := primitive.ObjectIDFromHex(rawUserID.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid userId"})
+		return
+	}
+
+	ctx, cancel := utils.MongoCtx()
+	defer cancel()
+
+	filter := bson.M{
+		"$or": []bson.M{
+			{"senderId": userID, "receiverId": receiverId},
+			{"senderId": receiverId, "receiverId": userID},
+		},
+	}
+
+	cursor, err := mc.Collection.Find(ctx, filter)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get conversation details"})
+		return
+	}
+	defer cursor.Close(ctx)
+
+	var conversations []bson.M
+	if err = cursor.All(ctx, &conversations); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error reading conversation data"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"conversations": conversations})
 }

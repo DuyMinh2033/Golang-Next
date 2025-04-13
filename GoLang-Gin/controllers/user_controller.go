@@ -96,7 +96,7 @@ func (uc *UserController) HandleSignIn(c *gin.Context) {
 		return
 	}
 
-	accessTokenString, err := utils.GenerateToken(user.ID, 10*time.Minute)
+	accessTokenString, err := utils.GenerateToken(user.ID, 60*time.Minute)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign accessToken"})
 		return

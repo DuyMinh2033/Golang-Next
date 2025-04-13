@@ -34,6 +34,7 @@ func RegisterRoutes(r *gin.Engine) {
 	{
 		message.POST("/send-message", middleware.AuthMiddleware(), messageController.HandleSendMessage)
 		message.POST("/get-contacts", middleware.AuthMiddleware(), messageController.HandleGetUserContacts)
+		message.POST("/get-details", middleware.AuthMiddleware(), messageController.HandleGetConversationDetails)
 	}
 
 }
