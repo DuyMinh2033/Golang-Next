@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetcher } from "@/app/api/useApi";
+import wsClient from "@/app/socket";
 import { useAuthStore } from "@/app/store/auth";
 import { useMutation } from "@tanstack/react-query";
 import { LogOut, MessageSquare, Settings, User } from "lucide-react";
@@ -25,6 +26,7 @@ const Header = () => {
         {
           onSuccess: (data) => {
             if (data) {
+              wsClient.disconnect()
               setIsLoggedIn(false);
               toast.success("logout successful");
             }

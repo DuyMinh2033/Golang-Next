@@ -132,6 +132,9 @@ func (uc *UserController) HandleSignIn(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"message": "You have logged in successfully!",
 		"status":  "ok",
+		"data": gin.H{
+			"userId": user.ID,
+		},
 	})
 }
 

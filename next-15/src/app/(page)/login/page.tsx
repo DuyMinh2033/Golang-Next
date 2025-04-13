@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 "use client";
 
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { schemaLogin } from "./schema";
@@ -14,7 +13,8 @@ import { fetcher } from "@/app/api/useApi";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/store/auth";
 import AuthImagePattern from "@/app/common/components/imagePattern";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
+import wsClient from "@/app/socket";
 
 type LoginRequest = {
   email: string;
@@ -32,7 +32,7 @@ const handleLogin = async (values: LoginRequest) => {
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
-  const { isLoggedIn, setIsLoggedIn } = useAuthStore();
+  const { setIsLoggedIn, setUserInfo } = useAuthStore();
   const { mutate } = useMutation({
     mutationFn: handleLogin,
   });
@@ -50,9 +50,13 @@ export default function LoginPage() {
   const handleSubmitForm = (values: { email: string; password: string }) => {
     mutate(values, {
       onSuccess: (data) => {
-        if (data) {
+        const userId = data?.data?.userId;
+        if (userId) {
           toast.success("Login successful");
           setIsLoggedIn(true);
+          setUserInfo({ userId });
+          wsClient.connect(userId);
+          router.push("/chat");
         }
       },
       onError: () => {

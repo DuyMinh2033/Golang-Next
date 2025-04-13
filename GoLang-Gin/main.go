@@ -17,9 +17,9 @@ func main() {
 
 	r := gin.Default()
 	r.Use(utils.SetupCORS())
-	r.Use(middleware.RateLimitMiddleware(rdb, 100, 1*time.Minute))
+	r.Use(middleware.RateLimitMiddleware(rdb, 500, 1*time.Minute))
 	// r.Use(middleware.VerifySignature())
-
+	utils.SetUpSocket(r)
 	routes.RegisterRoutes(r)
 	r.Run("localhost:9000")
 }
