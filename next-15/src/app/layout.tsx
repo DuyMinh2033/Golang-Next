@@ -27,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
-  const hideUI = HIDDEN_HEADER_PATHS.has(pathname);
+  const IgnoreCheckAuth = HIDDEN_HEADER_PATHS.has(pathname);
 
   return (
     <html lang="en">
@@ -35,7 +35,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <QueryClientProvider client={queryClient}>
-          {!hideUI && <AuthSync />}
+          {!IgnoreCheckAuth && <AuthSync />}
           <Header />
           {children}
           <Toaster />

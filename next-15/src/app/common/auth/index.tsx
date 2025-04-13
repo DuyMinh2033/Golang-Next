@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import Loading from "../components/Loading";
 import toast from "react-hot-toast";
+import { redirect } from "next/navigation";
 
 export default function AuthSync() {
   const { data, isLoading, error } = useQuery({
@@ -23,6 +24,7 @@ export default function AuthSync() {
   useEffect(() => {
     if (error) {
       toast.error("login required");
+      redirect("/login");
     }
   }, [error]);
 
