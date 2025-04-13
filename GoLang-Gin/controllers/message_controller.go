@@ -4,6 +4,7 @@ import (
 	"ProjectGo/constants"
 	"ProjectGo/models"
 	"ProjectGo/utils"
+	"ProjectGo/ws"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -68,6 +69,7 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		Image:      input.Image,
 		CreatedAt:  time.Now(),
 	}
+	go ws.NotifyUser(msg.ReceiverID.Hex(), []byte(`{"type":"NEW_MESSAGE","text":"`+msg.Text+`"}`))
 
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
@@ -77,6 +79,7 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Insert failed"})
 		return
 	}
+
 	msg.ID = res.InsertedID.(primitive.ObjectID)
 	c.JSON(http.StatusOK, msg)
 }

@@ -4,6 +4,7 @@ import (
 	"ProjectGo/middleware"
 	"ProjectGo/routes"
 	"ProjectGo/utils"
+	"ProjectGo/ws"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -19,7 +20,8 @@ func main() {
 	r.Use(utils.SetupCORS())
 	r.Use(middleware.RateLimitMiddleware(rdb, 500, 1*time.Minute))
 	// r.Use(middleware.VerifySignature())
-	utils.SetUpSocket(r)
+	ws.InnitSocket(r)
+
 	routes.RegisterRoutes(r)
 	r.Run("localhost:9000")
 }
