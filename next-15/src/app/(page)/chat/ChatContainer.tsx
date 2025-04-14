@@ -1,4 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
+"use client";
 import { fetcher } from "@/app/api/useApi";
 import ChatHeader from "@/app/common/components/chatheader";
 import MessageInput, { FormValues } from "@/app/common/components/messageInput";
@@ -8,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
-import { closeSocket, initSocket } from "./socket";
+import { initSocket } from "./socket";
 import { useAuthStore } from "@/app/store/auth";
 
 const formatMessageTime = (date: string) => {
@@ -86,15 +87,11 @@ const ChatContainer = () => {
   useEffect(() => {
     initSocket(userInfo.userId, (msg) => {
       if (msg?.type === "NEW_MESSAGE") {
-        console.log("new message", userInfo.userId);
         queryClient.invalidateQueries({
           queryKey: ["get-chat-details", selectedUser],
         });
       }
     });
-    return () => {
-      closeSocket();
-    };
   }, []);
 
   return (

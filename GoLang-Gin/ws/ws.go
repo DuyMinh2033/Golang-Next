@@ -1,26 +1,26 @@
 package ws
 
 import (
+	"ProjectGo/utils"
+	"context"
 	"fmt"
-	"net/http"
-	"sync"
-
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	"net/http"
+	"sync"
 )
 
-// Global connection map
-var clients = make(map[string]*websocket.Conn)
-var mu sync.Mutex
+var (
+	clients  = make(map[string]*websocket.Conn)
+	mu       sync.Mutex
+	upgrader = websocket.Upgrader{
+		CheckOrigin: func(r *http.Request) bool {
+			return true
+		}}
+	rdb = utils.GetRedis()
+	ctx = context.Background()
+)
 
-// Upgrade HTTP to WebSocket
-var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
-		return true
-	},
-}
-
-// HandleWebSocket upgrades the connection and stores it
 func HandleWebSocket(c *gin.Context) {
 	userID := c.Query("userId")
 	if userID == "" {
@@ -40,12 +40,16 @@ func HandleWebSocket(c *gin.Context) {
 	mu.Lock()
 	clients[userID] = conn
 	mu.Unlock()
-
+	rdb.SAdd(ctx, "online_users", userID)
+	fmt.Println("hello")
+	BroadcastOnlineChange(userID, []byte(fmt.Sprintf("{\"event\":\"user_online\",\"userId\":\"%s\"}", userID)))
 	defer func() {
+		fmt.Println("run at ")
 		mu.Lock()
 		delete(clients, userID)
 		mu.Unlock()
 		conn.Close()
+		rdb.SRem(ctx, "online_users", userID)
 		fmt.Printf("[WebSocket] Connection closed for user %s\n", userID)
 	}()
 
@@ -76,6 +80,28 @@ func NotifyUser(userID string, message []byte) {
 		fmt.Printf("[WebSocket] No active connection for user %s\n", userID)
 	}
 }
+
+func GetOnlineUsers(c *gin.Context) {
+	users, err := rdb.SMembers(ctx, "online_users").Result()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch online users"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"users": users})
+}
+
+func BroadcastOnlineChange(excludeUser string, payload []byte) {
+	mu.Lock()
+	defer mu.Unlock()
+	for uid, conn := range clients {
+		if uid == excludeUser {
+			continue
+		}
+		conn.WriteMessage(websocket.TextMessage, payload)
+	}
+}
+
 func InnitSocket(r *gin.Engine) {
 	r.GET("/ws", HandleWebSocket)
+	r.POST("api/ws/online-users", GetOnlineUsers)
 }

@@ -1,18 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+"use client";
 import { fetcher } from "@/app/api/useApi";
-import wsClient from "@/app/socket";
-import { useAuthStore } from "@/app/store/auth";
+  import { useAuthStore } from "@/app/store/auth";
 import { useMutation } from "@tanstack/react-query";
 import { LogOut, MessageSquare, Settings, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import Loading from "../Loading";
+import { closeSocket } from "@/app/(page)/chat/socket";
 
 const Header = () => {
   const { isLoggedIn, setIsLoggedIn } = useAuthStore();
   const typeButton = isLoggedIn ? "Logout" : "Login";
   const router = useRouter();
-  const { mutate: mutateLogout } = useMutation({
+  const { mutate: mutateLogout, isPending } = useMutation({
     mutationFn: async (values: any) => {
       return fetcher("/auth/logout", { body: values });
     },
@@ -26,9 +28,10 @@ const Header = () => {
         {
           onSuccess: (data) => {
             if (data) {
-              wsClient.disconnect()
               setIsLoggedIn(false);
               toast.success("logout successful");
+              router.push("/login");
+              closeSocket();
             }
           },
           onError: () => {
@@ -38,7 +41,9 @@ const Header = () => {
       );
     }
   };
-
+  if (isPending) {
+    return <Loading />;
+  }
   return (
     <div
       className="border-b border-base-300 fixed w-full top-0 z-40 

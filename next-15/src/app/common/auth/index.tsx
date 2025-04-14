@@ -1,11 +1,13 @@
 /* eslint-disable react-hooks/exhaustive-deps */
+"use client";
 import { fetcher } from "@/app/api/useApi";
 import { useAuthStore } from "@/app/store/auth";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import Loading from "../components/Loading";
 import toast from "react-hot-toast";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { initSocket } from "@/app/(page)/chat/socket";
 
 export default function AuthSync() {
   const { data, isLoading, error } = useQuery({
@@ -13,18 +15,29 @@ export default function AuthSync() {
     queryFn: async () => await fetcher("/auth/get-user"),
     retry: 0,
   });
-  const { setIsLoggedIn } = useAuthStore();
-
+  const { setIsLoggedIn, setUserInfo } = useAuthStore();
+  const route = useRouter();
+  const queryClient = useQueryClient();
   useEffect(() => {
-    if (data) {
+    const userId = data?.data?.userId;
+    if (userId) {
+      initSocket(userId, (msg) => {
+        if (msg.event === "user_online") {
+          queryClient.invalidateQueries({
+            queryKey: ["get-user-online"],
+          });
+        }
+      });
+      setUserInfo({ userId });
       setIsLoggedIn(true);
     }
   }, [data]);
 
   useEffect(() => {
     if (error) {
+      console.log("run", error);
       toast.error("login required");
-      redirect("/login");
+      route.push("/login");
     }
   }, [error]);
 

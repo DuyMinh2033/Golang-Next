@@ -16,12 +16,19 @@ const SideBar = () => {
     },
   });
 
+  const { data: dataOnline } = useQuery({
+    queryKey: ["get-user-online"],
+    queryFn: async () => {
+      return await fetcher("/ws/online-users");
+    },
+  });
+
   if (isLoading) {
     return <SidebarSkeleton />;
   }
   const filteredUsers = data?.contacts;
 
-  const onlineUsers = ["67fb26aa93bd5440190aaaf4"];
+  const onlineUsers = dataOnline?.users || [];
   return (
     <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
       <div className="border-b border-base-300 w-full p-5">

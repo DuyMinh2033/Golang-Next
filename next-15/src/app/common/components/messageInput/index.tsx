@@ -1,3 +1,5 @@
+"use client";
+
 import { useRef, useState, ChangeEvent } from "react";
 import { Image as IMG, Send, X } from "lucide-react";
 import toast from "react-hot-toast";

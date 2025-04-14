@@ -72,74 +72,73 @@ func (uc *UserController) HandleSignUp(c *gin.Context) {
 // login
 type LoginInput struct {
 	Email    string `json:"email" binding:"required,email"`
-	PassWord string `json:"password" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+type userAuth struct {
+	ID       primitive.ObjectID `bson:"_id"`
+	Password string             `bson:"password"`
 }
 
 func (uc *UserController) HandleSignIn(c *gin.Context) {
-	var loginRequest LoginInput
-	if !constants.BindJSONOrAbort(c, &loginRequest) {
+	var input LoginInput
+	if !constants.BindJSONOrAbort(c, &input) {
 		return
 	}
 
-	var user models.User
+	var user userAuth
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
-
-	err := uc.Collection.FindOne(ctx, bson.M{"email": loginRequest.Email}).Decode(&user) //decode convert result from DD to struct
+	//only need to _id, password
+	projection := bson.M{"_id": 1, "password": 1}
+	opts := options.FindOne().SetProjection(projection)
+	err := uc.Collection.FindOne(ctx, bson.M{"email": input.Email}, opts).Decode(&user) //decode convert result from DD to struct
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 		return
 	}
 
-	if !constants.CheckPasswordHash(loginRequest.PassWord, user.PassWord) {
+	if !constants.CheckPasswordHash(input.Password, user.Password) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
 		return
 	}
 
-	accessTokenString, err := utils.GenerateToken(user.ID, 60*time.Minute)
+	accessToken, err := utils.GenerateToken(user.ID, 60*time.Minute)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign accessToken"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign access token"})
 		return
 	}
 
-	refetchTokenString, err := utils.GenerateToken(user.ID, 24*time.Hour)
+	refreshToken, err := utils.GenerateToken(user.ID, 24*time.Hour)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign refetchToken"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign refresh token"})
 		return
 	}
 
-	go func() {
+	// Non-blocking Redis save
+	go func(uid string) {
 		rdb := utils.GetRedis()
-		userId := user.ID.Hex()
-		key := "user:" + userId
-		err := rdb.Set(context.Background(), key, userId, 0).Err()
-		if err != nil {
-			fmt.Printf("Redis set error: %v\n", err)
-		}
-	}()
+		_ = rdb.Set(context.Background(), "user:"+uid, uid, 0).Err()
+	}(user.ID.Hex())
 
-	c.SetCookie(
-		"access_token",
-		accessTokenString,
-		3600*24, // life time (1 day)
-		"/",     // path
-		"",      // use current domain name
-		false,   // Secure (only HTTPS)
-		false,   // HttpOnly (block JavaScript access)
-	)
-	c.SetCookie("refresh_token", refetchTokenString, 3600*24*7, "api/auth/refetch-token", "", false, false)
+	// Set cookies
+	c.SetCookie("access_token", accessToken, 86400, "/", "", false, false)
+	c.SetCookie("refresh_token", refreshToken, 86400*7, "api/auth/refetch-token", "", false, false)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "You have logged in successfully!",
 		"status":  "ok",
-		"data": gin.H{
-			"userId": user.ID,
-		},
 	})
 }
 
 // getUser
+type UserIDStruct struct {
+	ID primitive.ObjectID `bson:"_id" json:"userId"`
+}
+
 func (uc *UserController) HandleGetUser(c *gin.Context) {
+
+	var minimalUser UserIDStruct
 	userId, exists := c.Get("user")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
@@ -152,15 +151,21 @@ func (uc *UserController) HandleGetUser(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ObjectID format"})
 		return
 	}
-	result := uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex})
-	if err := result.Err(); err != nil {
+	//optimize query db
+	projection := bson.M{"_id": 1}
+	opts := options.FindOne().SetProjection(projection)
+	err = uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex}, opts).Decode(&minimalUser)
+
+	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 		return
 	}
-
 	c.JSON(http.StatusOK, gin.H{
 		"message": "User authenticated",
 		"status":  "ok",
+		"data": gin.H{
+			"userId": minimalUser.ID,
+		},
 	})
 }
 

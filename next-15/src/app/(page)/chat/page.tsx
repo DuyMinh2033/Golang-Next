@@ -1,4 +1,5 @@
 "use client";
+
 import NoChatSelected from "@/app/common/components/noChatSelected";
 import SideBar from "@/app/common/components/sidebar";
 import { useChat } from "@/app/store/useChat";

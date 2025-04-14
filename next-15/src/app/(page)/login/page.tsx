@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/store/auth";
 import AuthImagePattern from "@/app/common/components/imagePattern";
 import toast from "react-hot-toast";
-import wsClient from "@/app/socket";
+import Loading from "@/app/common/components/Loading";
 
 type LoginRequest = {
   email: string;
@@ -32,8 +32,9 @@ const handleLogin = async (values: LoginRequest) => {
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
-  const { setIsLoggedIn, setUserInfo } = useAuthStore();
-  const { mutate } = useMutation({
+  const { setIsLoggedIn } = useAuthStore();
+
+  const { mutate, isPending } = useMutation({
     mutationFn: handleLogin,
   });
 
@@ -50,12 +51,9 @@ export default function LoginPage() {
   const handleSubmitForm = (values: { email: string; password: string }) => {
     mutate(values, {
       onSuccess: (data) => {
-        const userId = data?.data?.userId;
-        if (userId) {
+        if (data?.status === "ok") {
           toast.success("Login successful");
           setIsLoggedIn(true);
-          setUserInfo({ userId });
-          wsClient.connect(userId);
           router.push("/chat");
         }
       },
@@ -64,6 +62,10 @@ export default function LoginPage() {
       },
     });
   };
+
+  if (isPending) {
+    return <Loading />;
+  }
 
   return (
     <div className="h-screen w-full grid grid-cols-2">
