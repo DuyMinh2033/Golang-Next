@@ -20,11 +20,17 @@ export default function AuthSync() {
   const queryClient = useQueryClient();
   useEffect(() => {
     const userId = data?.data?.userId;
-    if (userId) {
+    if (userId && !data) {
       initSocket(userId, (msg) => {
+        console.log("🚀 ~ initSocket ~ msg:", msg);
         if (msg.event === "user_online") {
           queryClient.invalidateQueries({
             queryKey: ["get-user-online"],
+          });
+        }
+        if (msg?.type === "NEW_MESSAGE") {
+          queryClient.invalidateQueries({
+            queryKey: ["get-chat-details"],
           });
         }
       });

@@ -44,7 +44,6 @@ func HandleWebSocket(c *gin.Context) {
 	fmt.Println("hello")
 	BroadcastOnlineChange(userID, []byte(fmt.Sprintf("{\"event\":\"user_online\",\"userId\":\"%s\"}", userID)))
 	defer func() {
-		fmt.Println("run at ")
 		mu.Lock()
 		delete(clients, userID)
 		mu.Unlock()

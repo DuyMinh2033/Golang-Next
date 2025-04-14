@@ -9,8 +9,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
-import { initSocket } from "./socket";
-import { useAuthStore } from "@/app/store/auth";
+import { yupResolver } from "@hookform/resolvers/yup";
+import { schemaChat } from "./schema";
 
 const formatMessageTime = (date: string) => {
   return new Date(date).toLocaleTimeString("en-US", {
@@ -35,11 +35,11 @@ type Response = {
 const ChatContainer = () => {
   const methods = useForm<FormValues>({
     mode: "onChange",
-    defaultValues: { text: "", image: null },
+    resolver: yupResolver(schemaChat),
+    defaultValues: { text: "", image: "" },
   });
 
   const { selectedUser } = useChat();
-  const { userInfo } = useAuthStore();
   const queryClient = useQueryClient();
   const messageEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -83,16 +83,6 @@ const ChatContainer = () => {
       messageEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [data?.conversations]);
-
-  useEffect(() => {
-    initSocket(userInfo.userId, (msg) => {
-      if (msg?.type === "NEW_MESSAGE") {
-        queryClient.invalidateQueries({
-          queryKey: ["get-chat-details", selectedUser],
-        });
-      }
-    });
-  }, []);
 
   return (
     <div className="flex-1 flex flex-col overflow-auto">

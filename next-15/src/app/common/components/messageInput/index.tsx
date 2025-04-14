@@ -1,5 +1,4 @@
 "use client";
-
 import { useRef, useState, ChangeEvent } from "react";
 import { Image as IMG, Send, X } from "lucide-react";
 import toast from "react-hot-toast";
@@ -8,17 +7,20 @@ import { Controller, useFormContext } from "react-hook-form";
 
 export interface FormValues {
   text: string;
-  image: string | null;
+  image?: string;
 }
 
 type MessageInputPropsType = {
   onSendMessage: ({ text, image }: FormValues) => void;
 };
-const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
-  const { handleSubmit, control, watch, setValue } =
-    useFormContext<FormValues>();
 
-  const text = watch("text");
+const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
+  const {
+    handleSubmit,
+    control,
+    setValue,
+    formState: { isValid },
+  } = useFormContext<FormValues>();
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -41,7 +43,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
 
   const removeImage = () => {
     setImagePreview(null);
-    setValue("image", null);
+    setValue("image", "");
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -76,12 +78,13 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
           <Controller
             name="text"
             control={control}
-            render={({ field }) => (
+            render={({ field: { value, onChange } }) => (
               <input
+                value={value}
+                onChange={onChange}
                 type="text"
                 className="w-full input input-bordered rounded-lg input-sm sm:input-md"
                 placeholder="Type a message..."
-                {...field}
               />
             )}
           />
@@ -107,7 +110,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
         <button
           type="submit"
           className="btn btn-sm btn-circle"
-          disabled={!text.trim()}
+          disabled={!isValid}
         >
           <Send size={22} />
         </button>

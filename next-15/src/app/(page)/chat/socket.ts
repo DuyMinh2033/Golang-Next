@@ -13,7 +13,6 @@ export const initSocket = (userId: string, onMessage?: (msg: any) => void) => {
 };
 
 export const closeSocket = () => {
-  console.log(socket);
   if (socket) {
     socket.close();
   }
