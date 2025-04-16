@@ -9,6 +9,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useInitSocket } from "@/app/hook/useInitSocket";
 import { useAuthStore } from "@/app/store/auth";
 const HIDDEN_HEADER_PATHS = ["/login", "/sign-up"];
+type CustomError = {
+  data?: {
+    error?: string;
+  };
+};
+const listMessageErr = ["Invalid token", "Missing token"];
 
 export default function AuthSyncProvider({
   children,
@@ -37,7 +43,8 @@ export default function AuthSyncProvider({
   useInitSocket(userId);
 
   useEffect(() => {
-    if (error) {
+    const err = error as CustomError;
+    if (listMessageErr.includes(err?.data?.error || "")) {
       toast.error("login required");
       route.push("/login");
     }
