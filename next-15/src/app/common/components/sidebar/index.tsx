@@ -5,15 +5,18 @@ import { Users } from "lucide-react";
 import Image from "next/image";
 import SidebarSkeleton from "../skeletor/SidebarSkeleton";
 import { useChat } from "@/app/store/useChat";
+import { useAuthStore } from "@/app/store/auth";
 
 const SideBar = () => {
   const { selectedUser, setSelectedUser } = useChat();
+  const { userInfo } = useAuthStore();
 
   const { data, isLoading } = useQuery({
     queryKey: ["get-contacts"],
     queryFn: async () => {
       return await fetcher("/message/get-contacts");
     },
+    enabled: !!userInfo.userId,
   });
 
   const { data: dataOnline } = useQuery({
@@ -21,6 +24,7 @@ const SideBar = () => {
     queryFn: async () => {
       return await fetcher("/ws/online-users");
     },
+    enabled: !!userInfo.userId,
   });
 
   if (isLoading) {

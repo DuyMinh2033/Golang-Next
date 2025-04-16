@@ -15,6 +15,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 type MessageController struct {
@@ -69,7 +70,8 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		Image:      input.Image,
 		CreatedAt:  time.Now(),
 	}
-	go ws.NotifyUser(msg.ReceiverID.Hex(), []byte(`{"type":"NEW_MESSAGE","text":"`+msg.Text+`"}`))
+
+	go ws.NotifyForReceiver(msg.ReceiverID.Hex(), msg.Text)
 
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
@@ -162,6 +164,8 @@ func (mc *MessageController) HandleGetUserContacts(c *gin.Context) {
 
 type RequestGetConversationDetails struct {
 	ReceiverId string `json:"receiverId"`
+	Page       int64  `json:"page"`
+	Limit      int64  `json:"limit"`
 }
 
 func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
@@ -181,7 +185,6 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
 		return
 	}
-
 	userID, err := primitive.ObjectIDFromHex(rawUserID.(string))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid userId"})
@@ -198,7 +201,24 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 		},
 	}
 
-	cursor, err := mc.Collection.Find(ctx, filter)
+	if request.Limit <= 0 {
+		request.Limit = 20
+	}
+	if request.Page < 0 {
+		request.Page = 0
+	}
+
+	findOptions := options.Find()
+	findOptions.SetLimit(request.Limit)
+	findOptions.SetSort(bson.D{{Key: "createdAt", Value: -1}})
+	findOptions.SetSkip(request.Page * request.Limit)
+	findOptions.SetProjection(bson.M{
+		"text":       1,
+		"receiverId": 1,
+		"createdAt":  1,
+	})
+
+	cursor, err := mc.Collection.Find(ctx, filter, findOptions)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get conversation details"})
 		return
@@ -209,6 +229,10 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 	if err = cursor.All(ctx, &conversations); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error reading conversation data"})
 		return
+	}
+
+	for i, j := 0, len(conversations)-1; i < j; i, j = i+1, j-1 {
+		conversations[i], conversations[j] = conversations[j], conversations[i]
 	}
 
 	c.JSON(http.StatusOK, gin.H{"conversations": conversations})

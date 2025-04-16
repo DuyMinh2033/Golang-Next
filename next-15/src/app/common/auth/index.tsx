@@ -1,52 +1,49 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 import { fetcher } from "@/app/api/useApi";
-import { useAuthStore } from "@/app/store/auth";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ReactNode, useEffect } from "react";
 import Loading from "../components/Loading";
 import toast from "react-hot-toast";
-import { useRouter } from "next/navigation";
-import { initSocket } from "@/app/(page)/chat/socket";
+import { usePathname, useRouter } from "next/navigation";
+import { useInitSocket } from "@/app/hook/useInitSocket";
+import { useAuthStore } from "@/app/store/auth";
+const HIDDEN_HEADER_PATHS = ["/login", "/sign-up"];
 
-export default function AuthSync() {
+export default function AuthSyncProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const IgnoreCheckAuth = HIDDEN_HEADER_PATHS.includes(pathname);
+  const { userInfo, setUserInfo } = useAuthStore();
+
   const { data, isLoading, error } = useQuery({
     queryKey: ["get-user"],
     queryFn: async () => await fetcher("/auth/get-user"),
     retry: 0,
+    enabled: !IgnoreCheckAuth,
   });
-  const { setIsLoggedIn, setUserInfo } = useAuthStore();
+
   const route = useRouter();
-  const queryClient = useQueryClient();
+  const userId = data?.data?.userId;
   useEffect(() => {
-    const userId = data?.data?.userId;
-    if (userId && !data) {
-      initSocket(userId, (msg) => {
-        console.log("🚀 ~ initSocket ~ msg:", msg);
-        if (msg.event === "user_online") {
-          queryClient.invalidateQueries({
-            queryKey: ["get-user-online"],
-          });
-        }
-        if (msg?.type === "NEW_MESSAGE") {
-          queryClient.invalidateQueries({
-            queryKey: ["get-chat-details"],
-          });
-        }
-      });
+    if (userId && !userInfo.userId) {
       setUserInfo({ userId });
-      setIsLoggedIn(true);
     }
-  }, [data]);
+  }, [userId]);
+
+  useInitSocket(userId);
 
   useEffect(() => {
     if (error) {
-      console.log("run", error);
       toast.error("login required");
       route.push("/login");
     }
   }, [error]);
 
   if (isLoading) return <Loading />;
-  return null;
+
+  return <>{children}</>;
 }

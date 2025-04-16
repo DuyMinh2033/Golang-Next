@@ -7,10 +7,12 @@ import MessageSkeleton from "@/app/common/components/skeletor/MessageSkeleton ";
 import { useChat } from "@/app/store/useChat";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { schemaChat } from "./schema";
+import LoadMore from "@/app/common/components/LoadMore";
+import { useAuthStore } from "@/app/store/auth";
 
 const formatMessageTime = (date: string) => {
   return new Date(date).toLocaleTimeString("en-US", {
@@ -31,6 +33,7 @@ type Response = {
   createdAt: string;
   receiverId: string;
 };
+let firstRender = true;
 
 const ChatContainer = () => {
   const methods = useForm<FormValues>({
@@ -38,19 +41,26 @@ const ChatContainer = () => {
     resolver: yupResolver(schemaChat),
     defaultValues: { text: "", image: "" },
   });
-
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const { selectedUser } = useChat();
+
+  const { userInfo } = useAuthStore();
   const queryClient = useQueryClient();
   const messageEndRef = useRef<HTMLDivElement | null>(null);
+  const [page, setPage] = useState(0);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["get-chat-details", selectedUser],
+  const scrollHeightBefore = useRef<number>(0);
+  const [messages, setMessages] = useState<Response[]>([]);
+  const [hasMoreMessages, setHasMoreMessages] = useState(true);
+
+  const { data, isLoading, isFetching } = useQuery({
+    queryKey: ["get-chat-details", selectedUser, page],
     queryFn: async () =>
       await fetcher("/message/get-details", {
         method: "POST",
-        body: { receiverId: selectedUser },
+        body: { page, limit: 2, receiverId: selectedUser },
       }),
-    enabled: !!selectedUser,
+    enabled: !!selectedUser && !!userInfo.userId,
   });
 
   const { mutate } = useMutation({
@@ -69,6 +79,7 @@ const ChatContainer = () => {
       },
       {
         onSuccess: () => {
+          firstRender = true;
           methods.setValue("text", "");
           queryClient.invalidateQueries({
             queryKey: ["get-chat-details", selectedUser],
@@ -79,19 +90,56 @@ const ChatContainer = () => {
   };
 
   useEffect(() => {
-    if (messageEndRef.current && data?.conversations) {
-      messageEndRef.current.scrollIntoView({ behavior: "smooth" });
+    if (data?.conversations) {
+      setMessages((prev) =>
+        page === 0 ? data.conversations : [...data.conversations, ...prev]
+      );
+    } else if (data?.conversations === null && hasMoreMessages) {
+      setHasMoreMessages(false);
     }
   }, [data?.conversations]);
+
+  useEffect(() => {
+    if (messageEndRef.current && firstRender) {
+      firstRender = false;
+      messageEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const target = e.currentTarget;
+    if (target.scrollTop === 0 && hasMoreMessages) {
+      scrollHeightBefore.current = target.scrollHeight;
+      setPage((prev) => prev + 1);
+      queryClient.invalidateQueries({
+        queryKey: ["get-chat-details", selectedUser],
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (!firstRender && containerRef.current && page > 0) {
+      const current = containerRef.current;
+      const newScrollHeight = current.scrollHeight;
+      const diff = newScrollHeight - scrollHeightBefore.current;
+      current.scrollTop = diff;
+    }
+  }, [messages]);
 
   return (
     <div className="flex-1 flex flex-col overflow-auto">
       <ChatHeader />
-      {isLoading ? (
+      {page === 0 && isLoading ? (
         <MessageSkeleton />
       ) : (
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {data?.conversations?.map((message: Response) => (
+        <div
+          ref={containerRef}
+          className="flex-1 overflow-y-auto p-4 space-y-4 relative"
+          onScroll={handleScroll}
+        >
+          {isFetching && page > 0 && <LoadMore />}
+
+          {messages.map((message: Response) => (
             <div
               key={message._id}
               className={`chat ${

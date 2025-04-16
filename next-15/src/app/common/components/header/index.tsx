@@ -1,14 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { fetcher } from "@/app/api/useApi";
-  import { useAuthStore } from "@/app/store/auth";
+import { useAuthStore } from "@/app/store/auth";
 import { useMutation } from "@tanstack/react-query";
 import { LogOut, MessageSquare, Settings, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import Loading from "../Loading";
-import { closeSocket } from "@/app/(page)/chat/socket";
+import { closeSocket } from "@/app/hook/useInitSocket";
 
 const Header = () => {
   const { isLoggedIn, setIsLoggedIn } = useAuthStore();
@@ -19,6 +19,11 @@ const Header = () => {
       return fetcher("/auth/logout", { body: values });
     },
   });
+
+  if (isPending) {
+    return <Loading />;
+  }
+
   const handleOnClick = () => {
     if (typeButton === "Login") {
       router.push("/login");
@@ -41,9 +46,6 @@ const Header = () => {
       );
     }
   };
-  if (isPending) {
-    return <Loading />;
-  }
   return (
     <div
       className="border-b border-base-300 fixed w-full top-0 z-40 
@@ -83,14 +85,12 @@ const Header = () => {
                 </Link>
               </>
             )}
-            <button className="flex gap-2 items-center" onClick={() => {}}>
+            <button
+              className="flex gap-2 items-center"
+              onClick={() => handleOnClick()}
+            >
               <LogOut className="size-5" />
-              <span
-                className="hidden sm:inline"
-                onClick={() => handleOnClick()}
-              >
-                {typeButton}
-              </span>
+              <span className="hidden sm:inline">{typeButton}</span>
             </button>
           </div>
         </div>
