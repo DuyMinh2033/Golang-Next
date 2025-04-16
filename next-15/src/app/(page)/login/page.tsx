@@ -11,7 +11,6 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import { useMutation } from "@tanstack/react-query";
 import { fetcher } from "@/app/api/useApi";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/app/store/auth";
 import AuthImagePattern from "@/app/common/components/imagePattern";
 import toast from "react-hot-toast";
 import Loading from "@/app/common/components/Loading";
@@ -32,7 +31,6 @@ const handleLogin = async (values: LoginRequest) => {
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
-  const { setIsLoggedIn } = useAuthStore();
 
   const { mutate, isPending } = useMutation({
     mutationFn: handleLogin,
@@ -53,7 +51,6 @@ export default function LoginPage() {
       onSuccess: (data) => {
         if (data?.status === "ok") {
           toast.success("Login successful");
-          setIsLoggedIn(true);
           router.push("/chat");
         }
       },

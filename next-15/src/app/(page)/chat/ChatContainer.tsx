@@ -72,6 +72,9 @@ const ChatContainer = () => {
 
   const handleSendMessage = ({ text, image }: FormValues) => {
     if (!selectedUser) return;
+    if (page > 0) {
+      setPage(0);
+    }
     mutate(
       {
         receiverId: selectedUser,
@@ -112,9 +115,6 @@ const ChatContainer = () => {
     if (target.scrollTop === 0 && hasMoreMessages) {
       scrollHeightBefore.current = target.scrollHeight;
       setPage((prev) => prev + 1);
-      queryClient.invalidateQueries({
-        queryKey: ["get-chat-details", selectedUser],
-      });
     }
   };
 
@@ -142,9 +142,9 @@ const ChatContainer = () => {
           {isFetching && page > 0 && <LoadMore />}
 
           {messages.length > 0 &&
-            messages.map((message: Response) => (
+            messages.map((message: Response, index) => (
               <div
-                key={message._id}
+                key={index}
                 className={`chat ${
                   message.receiverId !== selectedUser
                     ? "chat-start"

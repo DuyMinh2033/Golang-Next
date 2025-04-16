@@ -11,8 +11,9 @@ import Loading from "../Loading";
 import { closeSocket } from "@/app/hook/useInitSocket";
 
 const Header = () => {
-  const { isLoggedIn, setIsLoggedIn } = useAuthStore();
-  const typeButton = isLoggedIn ? "Logout" : "Login";
+  const { userInfo, setUserInfo } = useAuthStore();
+  const isLogin = userInfo.userId;
+  const typeButton = isLogin ? "Logout" : "Login";
   const router = useRouter();
   const { mutate: mutateLogout, isPending } = useMutation({
     mutationFn: async (values: any) => {
@@ -33,7 +34,7 @@ const Header = () => {
         {
           onSuccess: (data) => {
             if (data) {
-              setIsLoggedIn(false);
+              setUserInfo({ userId: "" });
               toast.success("logout successful");
               router.push("/login");
               closeSocket();
@@ -77,7 +78,7 @@ const Header = () => {
               <span className="hidden sm:inline">Settings</span>
             </Link>
 
-            {isLoggedIn && (
+            {isLogin && (
               <>
                 <Link href={"/profile"} className={`btn btn-sm gap-2`}>
                   <User className="size-5" />
