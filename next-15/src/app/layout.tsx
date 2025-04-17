@@ -4,6 +4,8 @@ import Header from "./common/components/header";
 import { Toaster } from "react-hot-toast";
 import QueryClientProviderWrapper from "./QueryClientProviderWrapper";
 import AuthSyncProvider from "./common/auth";
+import { Suspense } from "react";
+import Loading from "./common/components/Loading";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,9 +28,11 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <QueryClientProviderWrapper>
-          <Header />
-          <AuthSyncProvider>{children}</AuthSyncProvider>
-          <Toaster />
+          <Suspense fallback={<Loading />}>
+            <Header />
+            <AuthSyncProvider>{children}</AuthSyncProvider>
+            <Toaster />
+          </Suspense>
         </QueryClientProviderWrapper>
       </body>
     </html>
