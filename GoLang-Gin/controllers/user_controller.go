@@ -5,7 +5,6 @@ import (
 	"ProjectGo/models"
 	"ProjectGo/utils"
 	"context"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -27,46 +26,40 @@ func NewUserController() *UserController {
 	}
 }
 
-func ensureEmailIndex(collection *mongo.Collection) error {
-	ctx, cancel := utils.MongoCtx()
-	defer cancel()
-	mod := mongo.IndexModel{
-		Keys:    bson.M{"email": 1},
-		Options: options.Index().SetUnique(true).SetName("email_unique_idx"),
-	}
-	_, err := collection.Indexes().CreateOne(ctx, mod)
-	return err
-}
-
+// controllers/user_controller.go
 func (uc *UserController) HandleSignUp(c *gin.Context) {
 	var user models.User
 	if !constants.BindJSONOrAbort(c, &user) {
 		return
 	}
 
-	// Create email index (once)
-	if err := ensureEmailIndex(uc.Collection); err != nil {
-		fmt.Println("err", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create email index"})
-		return
-	}
-	user.ID = primitive.NewObjectID()
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.PassWord), bcrypt.DefaultCost)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to hash password"})
-		return
-	}
-	user.PassWord = string(hashedPassword)
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
-	if _, err := uc.Collection.InsertOne(ctx, user); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to insert todo"})
+
+	err := uc.Collection.FindOne(ctx, bson.M{"email": user.Email}).Err()
+	if err == nil {
+		constants.ResponseError(c, http.StatusConflict, "Email already exists")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"message": "You have successfully registered an account.",
-		"status":  "ok",
-	})
+	if err != mongo.ErrNoDocuments {
+		constants.ResponseError(c, http.StatusBadRequest, "Database error")
+		return
+	}
+
+	user.ID = primitive.NewObjectID()
+
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.PassWord), bcrypt.DefaultCost)
+	if err != nil {
+		constants.ResponseError(c, http.StatusBadRequest, "Failed to hash password")
+		return
+	}
+
+	user.PassWord = string(hashedPassword)
+	if _, err := uc.Collection.InsertOne(ctx, user); err != nil {
+		constants.ResponseError(c, http.StatusBadRequest, "Failed to insert todo")
+		return
+	}
+	constants.ResponseSuccess(c, "You have successfully registered an account.", nil)
 }
 
 // login
@@ -92,30 +85,29 @@ func (uc *UserController) HandleSignIn(c *gin.Context) {
 	//only need to _id, password
 	projection := bson.M{"_id": 1, "password": 1}
 	opts := options.FindOne().SetProjection(projection)
-	err := uc.Collection.FindOne(ctx, bson.M{"email": input.Email}, opts).Decode(&user) //decode convert result from DD to struct
+	err := uc.Collection.FindOne(ctx, bson.M{"email": input.Email}, opts).Decode(&user)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
+		constants.ResponseError(c, http.StatusUnauthorized, "User not found")
 		return
 	}
 
 	if !constants.CheckPasswordHash(input.Password, user.Password) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
+		constants.ResponseError(c, http.StatusUnauthorized, "Invalid password")
 		return
 	}
 
 	accessToken, err := utils.GenerateToken(user.ID, 60*time.Minute)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign access token"})
+		constants.ResponseError(c, http.StatusInternalServerError, "Could not sign access token")
 		return
 	}
 
 	refreshToken, err := utils.GenerateToken(user.ID, 24*time.Hour)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign refresh token"})
+		constants.ResponseError(c, http.StatusInternalServerError, "Could not sign refresh token")
 		return
 	}
 
-	// Non-blocking Redis save
 	go func(uid string) {
 		rdb := utils.GetRedis()
 		_ = rdb.Set(context.Background(), "user:"+uid, uid, 0).Err()
@@ -124,11 +116,7 @@ func (uc *UserController) HandleSignIn(c *gin.Context) {
 	// Set cookies
 	c.SetCookie("access_token", accessToken, 86400, "/", "", false, false)
 	c.SetCookie("refresh_token", refreshToken, 86400*7, "api/auth/refetch-token", "", false, false)
-
-	c.JSON(http.StatusOK, gin.H{
-		"message": "You have logged in successfully!",
-		"status":  "ok",
-	})
+	constants.ResponseSuccess(c, "You have logged in successfully!", nil)
 }
 
 // getUser
@@ -137,35 +125,29 @@ type UserIDStruct struct {
 }
 
 func (uc *UserController) HandleGetUser(c *gin.Context) {
-
 	var minimalUser UserIDStruct
 	userId, exists := c.Get("user")
 	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
+		constants.ResponseError(c, http.StatusUnauthorized, "User not authorized")
 		return
 	}
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
 	userIdHex, err := primitive.ObjectIDFromHex(userId.(string))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ObjectID format"})
+		constants.ResponseError(c, http.StatusBadRequest, "Invalid ObjectID format")
 		return
 	}
 	//optimize query db
 	projection := bson.M{"_id": 1}
 	opts := options.FindOne().SetProjection(projection)
 	err = uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex}, opts).Decode(&minimalUser)
-
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
+		constants.ResponseError(c, http.StatusUnauthorized, "User not found")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"message": "User authenticated",
-		"status":  "ok",
-		"data": gin.H{
-			"userId": minimalUser.ID,
-		},
+	constants.ResponseSuccess(c, "User authenticated", gin.H{
+		"userId": minimalUser.ID,
 	})
 }
 
@@ -189,9 +171,5 @@ func (uc *UserController) HandleLogout(c *gin.Context) {
 		false,
 		false,
 	)
-
-	c.JSON(200, gin.H{
-		"message": "Logged out and all cookies cleared.",
-		"status":  "ok",
-	})
+	constants.ResponseSuccess(c, "Logged out and all cookies cleared.", nil)
 }
