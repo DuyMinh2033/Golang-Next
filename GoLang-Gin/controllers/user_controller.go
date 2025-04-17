@@ -192,5 +192,6 @@ func (uc *UserController) HandleLogout(c *gin.Context) {
 
 	c.JSON(200, gin.H{
 		"message": "Logged out and all cookies cleared.",
+		"status":  "ok",
 	})
 }

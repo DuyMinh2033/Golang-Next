@@ -7,7 +7,6 @@ import (
 	"ProjectGo/ws"
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -107,7 +106,6 @@ func (mc *MessageController) HandleGetUserContacts(c *gin.Context) {
 	if err == nil {
 		var cachedContacts []primitive.ObjectID
 		if err := json.Unmarshal([]byte(cached), &cachedContacts); err == nil {
-			fmt.Println("cachedContacts", cachedContacts)
 			c.JSON(http.StatusOK, gin.H{"contacts": cachedContacts})
 			return
 		}

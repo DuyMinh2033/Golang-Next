@@ -6,11 +6,13 @@ import Image from "next/image";
 import SidebarSkeleton from "../skeletor/SidebarSkeleton";
 import { useChat } from "@/app/store/useChat";
 import { useAuthStore } from "@/app/store/auth";
+import Modal from "../Modal";
+import { useState } from "react";
 
 const SideBar = () => {
   const { selectedUser, setSelectedUser } = useChat();
   const { userInfo } = useAuthStore();
-
+  const [isOpenModal, setIsOpenModal] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["get-contacts"],
     queryFn: async () => {
@@ -33,75 +35,88 @@ const SideBar = () => {
   const filteredUsers = data?.contacts;
 
   const onlineUsers = dataOnline?.users || [];
+
   return (
-    <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
-      <div className="border-b border-base-300 w-full p-5">
-        <div className="flex items-center gap-2">
-          <Users className="size-6" />
-          <span className="font-medium hidden lg:block">Contacts</span>
-        </div>
-        {/* TODO: Online filter toggle */}
-        <div className="mt-3 hidden lg:flex items-center gap-2">
-          <label className="cursor-pointer flex items-center gap-2">
-            <input
-              type="checkbox"
-              //   checked={showOnlineOnly}
-              //   onChange={(e) => setShowOnlineOnly(e.target.checked)}
-              className="checkbox checkbox-sm"
-            />
-            <span className="text-sm">Show online only</span>
-          </label>
-          <span className="text-xs text-zinc-500">(online)</span>
-        </div>
-      </div>
-      <div className="overflow-y-auto w-full py-3">
-        {filteredUsers?.map((userId: string) => (
-          <button
-            key={userId}
-            onClick={() => setSelectedUser(userId)}
-            className={`
-              w-full p-3 flex items-center gap-3
-              transition-colors duration-300 ease-in-out
-              ${
-                selectedUser === userId
-                  ? "bg-base-300 ring-1 ring-base-300"
-                  : ""
-              }
-            `}
+    <>
+      <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
+        <div className="border-b border-base-300 w-full p-5">
+          <div
+            className="flex items-center justify-center"
+            onClick={() => setIsOpenModal(true)}
           >
-            <div className="relative mx-auto lg:mx-0">
-              <Image
-                src={
-                  "https://static01.nyt.com/images/2022/09/16/arts/16CAMERON1/16CAMERON1-mediumSquareAt3X.jpg"
-                }
-                height={500}
-                width={500}
-                alt={"avatar"}
-                className="size-12 object-cover rounded-full"
+            <Users className="size-6" />
+            <span className="font-medium hidden lg:block">Contacts</span>
+          </div>
+          {/* TODO: Online filter toggle */}
+          <div className="mt-3 hidden lg:flex items-center gap-2">
+            <label className="cursor-pointer flex items-center gap-2">
+              <input
+                type="checkbox"
+                //   checked={showOnlineOnly}
+                //   onChange={(e) => setShowOnlineOnly(e.target.checked)}
+                className="checkbox checkbox-sm"
               />
-              {onlineUsers.includes(userId) && (
-                <span
-                  className="absolute bottom-0 right-0 size-3 bg-green-500 
-                  rounded-full ring-2 ring-zinc-900"
+              <span className="text-sm">Show online only</span>
+            </label>
+            <span className="text-xs text-zinc-500">(online)</span>
+          </div>
+        </div>
+        <div className="overflow-y-auto w-full py-3">
+          {filteredUsers?.map((userId: string) => (
+            <button
+              key={userId}
+              onClick={() => setSelectedUser(userId)}
+              className={`
+                w-full p-3 flex items-center gap-3
+                transition-colors duration-300 ease-in-out
+                ${
+                  selectedUser === userId
+                    ? "bg-base-300 ring-1 ring-base-300"
+                    : ""
+                }
+              `}
+            >
+              <div className="relative mx-auto lg:mx-0">
+                <Image
+                  src={
+                    "https://static01.nyt.com/images/2022/09/16/arts/16CAMERON1/16CAMERON1-mediumSquareAt3X.jpg"
+                  }
+                  height={500}
+                  width={500}
+                  alt={"avatar"}
+                  className="size-12 object-cover rounded-full"
                 />
-              )}
-            </div>
-
-            {/* User info - only visible on larger screens */}
-            <div className="hidden lg:block text-left min-w-0">
-              <div className="font-medium truncate">{"John"}</div>
-              <div className="text-sm text-zinc-400">
-                {onlineUsers.includes(userId) ? "Online" : "Offline"}
+                {onlineUsers.includes(userId) && (
+                  <span
+                    className="absolute bottom-0 right-0 size-3 bg-green-500 
+                    rounded-full ring-2 ring-zinc-900"
+                  />
+                )}
               </div>
-            </div>
-          </button>
-        ))}
 
-        {filteredUsers && filteredUsers.length === 0 && (
-          <div className="text-center text-zinc-500 py-4">No online users</div>
-        )}
-      </div>
-    </aside>
+              {/* User info - only visible on larger screens */}
+              <div className="hidden lg:block text-left min-w-0">
+                <div className="font-medium truncate">{"John"}</div>
+                <div className="text-sm text-zinc-400">
+                  {onlineUsers.includes(userId) ? "Online" : "Offline"}
+                </div>
+              </div>
+            </button>
+          ))}
+
+          {filteredUsers && filteredUsers.length === 0 && (
+            <div className="text-center text-zinc-500 py-4">
+              No online users
+            </div>
+          )}
+        </div>
+      </aside>
+      <Modal
+        isOpen={isOpenModal}
+        onClose={() => setIsOpenModal(false)}
+        onSubmit={(value: { email: string }) => console.log(value.email)}
+      />
+    </>
   );
 };
 
