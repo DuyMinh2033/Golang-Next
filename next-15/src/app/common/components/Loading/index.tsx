@@ -1,10 +1,9 @@
-import { Loader } from "lucide-react";
 import React from "react";
 
 const Loading = () => {
   return (
-    <div className="h-[100vh] w-full flex justify-center items-center bg-white/5 fixed z-[1000]">
-      <Loader className="animate-spin size-12 z-50" />
+    <div className="h-[100vh] inset-0 w-full flex justify-center items-center bg-white/5 fixed z-[10000]">
+      <span className="loading loading-dots loading-xl z-[10000]" />
     </div>
   );
 };

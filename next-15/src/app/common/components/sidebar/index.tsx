@@ -1,6 +1,6 @@
 "use client";
 import { fetcher } from "@/app/api/useApi";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Users } from "lucide-react";
 import Image from "next/image";
 import SidebarSkeleton from "../skeletor/SidebarSkeleton";
@@ -8,6 +8,7 @@ import { useChat } from "@/app/store/useChat";
 import { useAuthStore } from "@/app/store/auth";
 import Modal from "../Modal";
 import { useState } from "react";
+import toast from "react-hot-toast";
 
 const SideBar = () => {
   const { selectedUser, setSelectedUser } = useChat();
@@ -21,7 +22,7 @@ const SideBar = () => {
     enabled: !!userInfo.userId,
   });
 
-  const { data: dataOnline } = useQuery({
+  const { data: dataOnline, isLoading: isLoadingUserOnline } = useQuery({
     queryKey: ["get-user-online"],
     queryFn: async () => {
       return await fetcher("/ws/online-users");
@@ -29,13 +30,58 @@ const SideBar = () => {
     enabled: !!userInfo.userId,
   });
 
-  if (isLoading) {
+  const { data: listFriends, isLoading: isLoadingFriend } = useQuery({
+    queryKey: ["list-friends"],
+    queryFn: async () => {
+      return await fetcher("/friend/get-list");
+    },
+    enabled: isOpenModal,
+  });
+
+  const { mutate: mutateAddContact, isPending } = useMutation({
+    mutationFn: async (value: { email: string }) =>
+      fetcher("/friend/add-friend", { body: value }),
+  });
+
+  const { mutate: mutateAccept, isPending: isPendingAccept } = useMutation({
+    mutationFn: async (value: { friendId: string }) =>
+      fetcher("/friend/confirm", { body: value }),
+  });
+
+  if (isLoading || isLoadingUserOnline) {
     return <SidebarSkeleton />;
   }
+
   const filteredUsers = data?.contacts;
 
   const onlineUsers = dataOnline?.users || [];
+  const handleAddContact = (value: { email: string }) => {
+    mutateAddContact(
+      { email: value.email },
+      {
+        onSuccess: (data) => toast.success(`${data?.message}`),
+        onError: (err) => {
+          const customError = err as { data?: { message?: string | string[] } };
+          toast.error(`${customError?.data?.message || ""}`);
+        },
+      }
+    );
+  };
 
+  const handleAcceptFriend = (friendId: string) => {
+    mutateAccept(
+      { friendId },
+      {
+        onSuccess: (data) => {
+          toast.success(data?.message);
+        },
+        onError: (err) => {
+          const customError = err as { data?: { message?: string | string[] } };
+          toast.error(`${customError?.data?.message || ""}`);
+        },
+      }
+    );
+  };
   return (
     <>
       <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
@@ -114,7 +160,10 @@ const SideBar = () => {
       <Modal
         isOpen={isOpenModal}
         onClose={() => setIsOpenModal(false)}
-        onSubmit={(value: { email: string }) => console.log(value.email)}
+        onSubmit={handleAddContact}
+        isLoading={isPending || isLoadingFriend || isPendingAccept}
+        list={listFriends?.data}
+        onAccept={handleAcceptFriend}
       />
     </>
   );

@@ -127,7 +127,7 @@ const ChatContainer = () => {
       current.scrollTop = diff;
     }
   }, [messages]);
-
+  console.log("messages.length", messages.length);
   return (
     <div className="flex-1 flex flex-col overflow-auto">
       <ChatHeader />
@@ -169,7 +169,7 @@ const ChatContainer = () => {
                     {formatMessageTime(message.createdAt)}
                   </time>
                 </div>
-                <div className="chat-bubble flex flex-col">
+                <div className="chat-bubble flex flex-col break-words whitespace-pre-wrap">
                   {message?.image && (
                     <Image
                       src={
