@@ -5,8 +5,6 @@ import (
 	"ProjectGo/models"
 	"ProjectGo/utils"
 	"ProjectGo/ws"
-	"context"
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -83,81 +81,6 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 
 	msg.ID = res.InsertedID.(primitive.ObjectID)
 	c.JSON(http.StatusOK, msg)
-}
-
-func (mc *MessageController) HandleGetUserContacts(c *gin.Context) {
-	ID, exists := c.Get("user")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
-		return
-	}
-
-	userIDStr := ID.(string)
-	userID, err := primitive.ObjectIDFromHex(userIDStr)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid userId"})
-		return
-	}
-
-	cacheKey := "user_contacts:" + userIDStr
-	rdb := utils.GetRedis()
-	// Try to get from Redis
-	cached, err := rdb.Get(context.Background(), cacheKey).Result()
-	if err == nil {
-		var cachedContacts []primitive.ObjectID
-		if err := json.Unmarshal([]byte(cached), &cachedContacts); err == nil {
-			c.JSON(http.StatusOK, gin.H{"contacts": cachedContacts})
-			return
-		}
-	}
-
-	ctx, cancel := utils.MongoCtx()
-	defer cancel()
-
-	pipeline := mongo.Pipeline{
-		{{Key: "$match", Value: bson.M{
-			"$or": []bson.M{
-				{"senderId": userID},
-				{"receiverId": userID},
-			},
-		}}},
-		{{Key: "$project", Value: bson.M{
-			"contactId": bson.M{
-				"$cond": bson.M{
-					"if":   bson.M{"$eq": bson.A{"$senderId", userID}},
-					"then": "$receiverId",
-					"else": "$senderId",
-				},
-			},
-		}}},
-		{{Key: "$group", Value: bson.M{
-			"_id": "$contactId",
-		}}},
-	}
-
-	cursor, err := mc.Collection.Aggregate(ctx, pipeline)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Aggregation error"})
-		return
-	}
-	defer cursor.Close(ctx)
-
-	var contacts []primitive.ObjectID
-	for cursor.Next(ctx) {
-		var res struct {
-			ID primitive.ObjectID `bson:"_id"`
-		}
-		if err := cursor.Decode(&res); err == nil {
-			contacts = append(contacts, res.ID)
-		}
-	}
-
-	// Save to Redis
-	if jsonData, err := json.Marshal(contacts); err == nil {
-		_ = rdb.Set(context.Background(), cacheKey, jsonData, 10*time.Minute).Err()
-	}
-
-	c.JSON(http.StatusOK, gin.H{"contacts": contacts})
 }
 
 type RequestGetConversationDetails struct {

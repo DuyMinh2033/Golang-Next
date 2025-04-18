@@ -173,3 +173,65 @@ func (uc *UserController) HandleLogout(c *gin.Context) {
 	)
 	constants.ResponseSuccess(c, "Logged out and all cookies cleared.", nil)
 }
+
+// get contacts
+
+func (uc *UserController) HandleGetContacts(c *gin.Context) {
+	userID, err := constants.ExtractUserID(c)
+	if err != nil {
+		constants.ResponseError(c, http.StatusUnauthorized, err.Error())
+		return
+	}
+
+	ctx, cancel := utils.MongoCtx()
+	defer cancel()
+	type ContactsStruct struct {
+		Contacts []primitive.ObjectID `json:"contacts"`
+	}
+	var contactsDoc ContactsStruct
+	projection := bson.M{"contacts": 1}
+	opts := options.FindOne().SetProjection(projection)
+	err = uc.Collection.FindOne(ctx, bson.M{"_id": userID}, opts).Decode(&contactsDoc)
+	if err != nil {
+		constants.ResponseError(c, http.StatusBadRequest, "User not found")
+		return
+	}
+
+	if len(contactsDoc.Contacts) == 0 {
+		constants.ResponseSuccess(c, "no contacts", []interface{}{})
+		return
+	}
+
+	type UserBrief struct {
+		Name  string `json:"name"`
+		Email string `json:"email"`
+	}
+
+	cursor, err := uc.Collection.Find(ctx, bson.M{
+		"_id": bson.M{"$in": contactsDoc.Contacts},
+	}, options.Find().SetProjection(bson.M{
+		"name":  1,
+		"email": 1,
+	}))
+	if err != nil {
+		constants.ResponseError(c, http.StatusInternalServerError, "Failed to fetch contact details")
+		return
+	}
+	defer cursor.Close(ctx)
+
+	contacts := make([]UserBrief, 0, len(contactsDoc.Contacts)) // avoid memory reallocation
+	for cursor.Next(ctx) {
+		var user UserBrief
+		if err := cursor.Decode(&user); err != nil {
+			constants.ResponseError(c, http.StatusInternalServerError, "Failed to decode contact details")
+			return
+		}
+		contacts = append(contacts, user)
+	}
+	if err := cursor.Err(); err != nil {
+		constants.ResponseError(c, http.StatusInternalServerError, "Cursor error")
+		return
+	}
+
+	constants.ResponseSuccess(c, "get contacts with info successful", contacts)
+}
