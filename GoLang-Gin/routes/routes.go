@@ -37,4 +37,11 @@ func RegisterRoutes(r *gin.Engine) {
 		message.POST("/get-details", middleware.AuthMiddleware(), messageController.HandleGetConversationDetails)
 	}
 
+	friendController := controllers.NewFriendController()
+	friend := api.Group("/friend")
+	{
+		friend.POST("/add-friend", middleware.AuthMiddleware(), friendController.AddFriend)
+		friend.POST("/get-list", middleware.AuthMiddleware(), friendController.GetListFriend)
+		friend.POST("/confirm", middleware.AuthMiddleware(), friendController.ConfirmFriend)
+	}
 }
