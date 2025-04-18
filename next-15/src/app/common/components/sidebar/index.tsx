@@ -9,7 +9,12 @@ import { useAuthStore } from "@/app/store/auth";
 import Modal from "../Modal";
 import { useState } from "react";
 import toast from "react-hot-toast";
-
+type UserInfo = {
+  id: string;
+  name: string;
+  email: string;
+  image: string;
+};
 const SideBar = () => {
   const { selectedUser, setSelectedUser } = useChat();
   const { userInfo } = useAuthStore();
@@ -17,7 +22,7 @@ const SideBar = () => {
   const { data, isLoading } = useQuery({
     queryKey: ["get-contacts"],
     queryFn: async () => {
-      return await fetcher("/message/get-contacts");
+      return await fetcher("/auth/get-contacts");
     },
     enabled: !!userInfo.userId,
   });
@@ -35,6 +40,7 @@ const SideBar = () => {
     queryFn: async () => {
       return await fetcher("/friend/get-list");
     },
+    staleTime: 5 * 1000 * 60,
     enabled: isOpenModal,
   });
 
@@ -51,8 +57,6 @@ const SideBar = () => {
   if (isLoading || isLoadingUserOnline) {
     return <SidebarSkeleton />;
   }
-
-  const filteredUsers = data?.contacts;
 
   const onlineUsers = dataOnline?.users || [];
   const handleAddContact = (value: { email: string }) => {
@@ -82,6 +86,7 @@ const SideBar = () => {
       }
     );
   };
+
   return (
     <>
       <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
@@ -108,15 +113,15 @@ const SideBar = () => {
           </div>
         </div>
         <div className="overflow-y-auto w-full py-3">
-          {filteredUsers?.map((userId: string) => (
+          {data?.data?.map((userInfo: UserInfo) => (
             <button
-              key={userId}
-              onClick={() => setSelectedUser(userId)}
+              key={userInfo?.id}
+              onClick={() => setSelectedUser(userInfo?.id)}
               className={`
                 w-full p-3 flex items-center gap-3
                 transition-colors duration-300 ease-in-out
                 ${
-                  selectedUser === userId
+                  selectedUser === userInfo?.id
                     ? "bg-base-300 ring-1 ring-base-300"
                     : ""
                 }
@@ -132,7 +137,7 @@ const SideBar = () => {
                   alt={"avatar"}
                   className="size-12 object-cover rounded-full"
                 />
-                {onlineUsers.includes(userId) && (
+                {onlineUsers.includes(userInfo?.id) && (
                   <span
                     className="absolute bottom-0 right-0 size-3 bg-green-500 
                     rounded-full ring-2 ring-zinc-900"
@@ -142,19 +147,19 @@ const SideBar = () => {
 
               {/* User info - only visible on larger screens */}
               <div className="hidden lg:block text-left min-w-0">
-                <div className="font-medium truncate">{"John"}</div>
+                <div className="font-medium truncate">{userInfo.name}</div>
                 <div className="text-sm text-zinc-400">
-                  {onlineUsers.includes(userId) ? "Online" : "Offline"}
+                  {onlineUsers.includes(userInfo?.id) ? "Online" : "Offline"}
                 </div>
               </div>
             </button>
           ))}
 
-          {filteredUsers && filteredUsers.length === 0 && (
+          {/* {filteredUsers && filteredUsers.length === 0 && (
             <div className="text-center text-zinc-500 py-4">
               No online users
             </div>
-          )}
+          )} */}
         </div>
       </aside>
       <Modal

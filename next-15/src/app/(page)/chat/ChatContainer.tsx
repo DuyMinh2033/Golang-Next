@@ -85,6 +85,7 @@ const ChatContainer = () => {
         onSuccess: () => {
           firstRender = true;
           methods.setValue("text", "");
+          methods.setValue("image", "");
           queryClient.invalidateQueries({
             queryKey: ["get-chat-details", selectedUser],
           });
@@ -105,6 +106,7 @@ const ChatContainer = () => {
 
   useEffect(() => {
     if (messageEndRef.current && firstRender) {
+      console.log("run");
       firstRender = false;
       messageEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
@@ -121,13 +123,14 @@ const ChatContainer = () => {
   useLayoutEffect(() => {
     // run before dom is rendered
     if (!firstRender && containerRef.current && page > 0) {
+      console.log("run at useLayoutEffect");
       const current = containerRef.current;
       const newScrollHeight = current.scrollHeight;
       const diff = newScrollHeight - scrollHeightBefore.current;
       current.scrollTop = diff;
     }
   }, [messages]);
-  console.log("messages.length", messages.length);
+
   return (
     <div className="flex-1 flex flex-col overflow-auto">
       <ChatHeader />
@@ -172,9 +175,7 @@ const ChatContainer = () => {
                 <div className="chat-bubble flex flex-col break-words whitespace-pre-wrap">
                   {message?.image && (
                     <Image
-                      src={
-                        "https://static01.nyt.com/images/2022/09/16/arts/16CAMERON1/16CAMERON1-mediumSquareAt3X.jpg"
-                      }
+                      src={message?.image}
                       alt="Attachment"
                       width={500}
                       height={500}

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, ChangeEvent } from "react";
+import { useRef, ChangeEvent } from "react";
 import { Image as IMG, Send, X } from "lucide-react";
 import toast from "react-hot-toast";
 import Image from "next/image";
@@ -20,40 +20,41 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
     control,
     setValue,
     formState: { isValid },
+    watch,
   } = useFormContext<FormValues>();
 
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const loadImg = (file: File | null | undefined) => {
+    if (file && file.type.startsWith("image/")) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        setValue("image", base64String);
+        toast.success("Image pasted from clipboard!");
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [image] = watch(["image"]);
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-
-    if (!file || !file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64String = reader.result as string;
-      setImagePreview(base64String);
-      setValue("image", base64String);
-    };
-    reader.readAsDataURL(file);
+    loadImg(file);
   };
 
   const removeImage = () => {
-    setImagePreview(null);
     setValue("image", "");
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   return (
     <div className="p-4 w-full">
-      {imagePreview && (
+      {image && (
         <div className="mb-3 flex items-center gap-2">
           <div className="relative">
             <Image
-              src={imagePreview}
+              src={image}
               height={500}
               width={500}
               alt="Preview"
@@ -82,6 +83,10 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
               <input
                 value={value}
                 onChange={onChange}
+                onPaste={(e) => {
+                  const file = e.clipboardData.files?.[0];
+                  loadImg(file);
+                }}
                 type="text"
                 className="w-full input input-bordered rounded-lg input-sm sm:input-md"
                 placeholder="Type a message..."
@@ -100,7 +105,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
           <button
             type="button"
             className={`hidden sm:flex btn btn-circle ${
-              imagePreview ? "text-emerald-500" : "text-zinc-400"
+              image ? "text-emerald-500" : "text-zinc-400"
             }`}
             onClick={() => fileInputRef.current?.click()}
           >

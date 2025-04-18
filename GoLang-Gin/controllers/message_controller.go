@@ -88,6 +88,12 @@ type RequestGetConversationDetails struct {
 	Page       int64  `json:"page"`
 	Limit      int64  `json:"limit"`
 }
+type Res struct {
+	Text       string             `json:"text"`
+	Image      string             `json:"image"`
+	ReceiverID primitive.ObjectID `json:"receiverId"`
+	CreatedAt  time.Time          `json:"createdAt"`
+}
 
 func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 	var request RequestGetConversationDetails
@@ -135,6 +141,7 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 	findOptions.SetSkip(request.Page * request.Limit)
 	findOptions.SetProjection(bson.M{
 		"text":       1,
+		"image":      1,
 		"receiverId": 1,
 		"createdAt":  1,
 	})
@@ -146,10 +153,13 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 	}
 	defer cursor.Close(ctx)
 
-	var conversations []bson.M
-	if err = cursor.All(ctx, &conversations); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error reading conversation data"})
-		return
+	var conversations []Res
+	for cursor.Next(ctx) {
+		var res Res
+		if err := cursor.Decode(&res); err != nil {
+			constants.ResponseError(c, http.StatusBadRequest, "Error reading conversation data")
+		}
+		conversations = append(conversations, res)
 	}
 
 	for i, j := 0, len(conversations)-1; i < j; i, j = i+1, j-1 {

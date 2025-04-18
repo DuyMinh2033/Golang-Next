@@ -25,7 +25,7 @@ export default function AuthSyncProvider({
   const IgnoreCheckAuth = HIDDEN_HEADER_PATHS.includes(pathname);
   const { userInfo, setUserInfo } = useAuthStore();
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, dataUpdatedAt } = useQuery({
     queryKey: ["get-user"],
     queryFn: async () => await fetcher("/auth/get-user"),
     retry: 0,
@@ -38,7 +38,7 @@ export default function AuthSyncProvider({
     if (userId && !userInfo.userId) {
       setUserInfo({ userId });
     }
-  }, [userId]);
+  }, [dataUpdatedAt]);
 
   useInitSocket(userId);
 

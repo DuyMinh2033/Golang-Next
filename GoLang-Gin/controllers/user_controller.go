@@ -203,13 +203,15 @@ func (uc *UserController) HandleGetContacts(c *gin.Context) {
 	}
 
 	type UserBrief struct {
-		Name  string `json:"name"`
-		Email string `json:"email"`
+		ID    primitive.ObjectID `json:"id" bson:"_id"`
+		Name  string             `json:"name"`
+		Email string             `json:"email"`
 	}
 
 	cursor, err := uc.Collection.Find(ctx, bson.M{
 		"_id": bson.M{"$in": contactsDoc.Contacts},
 	}, options.Find().SetProjection(bson.M{
+		"_id":   1,
 		"name":  1,
 		"email": 1,
 	}))
