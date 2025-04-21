@@ -6,7 +6,7 @@ import { useEffect } from "react";
 let socket: WebSocket | null = null;
 
 const initSocket = (userId: string, onMessage?: (msg: any) => void) => {
-  socket = new WebSocket(`ws://localhost:9000/ws?userId=${userId}`);
+  socket = new WebSocket(`ws://localhost:9000/api/ws/?userId=${userId}`);
   socket.onopen = () => {
     console.log("[WebSocket] Connected");
   };

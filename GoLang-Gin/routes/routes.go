@@ -3,6 +3,7 @@ package routes
 import (
 	"ProjectGo/controllers"
 	"ProjectGo/middleware"
+	"ProjectGo/ws"
 
 	"github.com/gin-gonic/gin"
 )
@@ -43,5 +44,11 @@ func RegisterRoutes(r *gin.Engine) {
 		friend.POST("/add-friend", middleware.AuthMiddleware(), friendController.AddFriend)
 		friend.POST("/get-list", middleware.AuthMiddleware(), friendController.GetListFriend)
 		friend.POST("/confirm", middleware.AuthMiddleware(), friendController.ConfirmFriend)
+	}
+
+	websocket := api.Group("/ws")
+	{
+		websocket.GET("/", ws.HandleWebSocket)
+		websocket.POST("/online-users", ws.GetOnlineUsers)
 	}
 }

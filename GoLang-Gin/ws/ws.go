@@ -34,7 +34,6 @@ type SendMessage struct {
 
 func HandleWebSocket(c *gin.Context) {
 	userID := c.Query("userId")
-
 	if userID == "" {
 		fmt.Println("[WebSocket] Connection rejected: missing userId")
 		return
@@ -126,9 +125,4 @@ func BroadcastOnlineChange(excludeUser string, typeMessage string) {
 			conn.WriteMessage(websocket.TextMessage, payload)
 		}
 	}
-}
-
-func InnitSocket(r *gin.Engine) {
-	r.GET("/ws", HandleWebSocket)
-	r.POST("api/ws/online-users", GetOnlineUsers)
 }
