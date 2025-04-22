@@ -1,8 +1,11 @@
-"use client";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import AuthSync from "./common/auth";
+import Header from "./common/components/header";
+import { Toaster } from "react-hot-toast";
+import QueryClientProviderWrapper from "./QueryClientProviderWrapper";
+import AuthSyncProvider from "./common/auth";
+import { Suspense } from "react";
+import Loading from "./common/components/Loading";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,7 +16,6 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
-const queryClient = new QueryClient();
 
 export default function RootLayout({
   children,
@@ -25,10 +27,13 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <QueryClientProvider client={queryClient}>
-          <AuthSync />
-          {children}
-        </QueryClientProvider>
+        <QueryClientProviderWrapper>
+          <Suspense fallback={<Loading />}>
+            <Header />
+            <AuthSyncProvider>{children}</AuthSyncProvider>
+            <Toaster />
+          </Suspense>
+        </QueryClientProviderWrapper>
       </body>
     </html>
   );

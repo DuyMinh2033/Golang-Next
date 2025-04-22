@@ -3,6 +3,7 @@ package routes
 import (
 	"ProjectGo/controllers"
 	"ProjectGo/middleware"
+	"ProjectGo/ws"
 
 	"github.com/gin-gonic/gin"
 )
@@ -24,7 +25,30 @@ func RegisterRoutes(r *gin.Engine) {
 	{
 		user.POST("/sign-in", userController.HandleSignIn)
 		user.POST("/sign-up", userController.HandleSignUp)
-		user.GET("/get-user", middleware.AuthMiddleware(), userController.HandleGetUser)
-		user.GET("/refetch-token", controllers.RefreshToken)
+		user.POST("/get-user", middleware.AuthMiddleware(), userController.HandleGetUser)
+		user.POST("/refetch-token", controllers.RefreshToken)
+		user.POST(("/logout"), middleware.AuthMiddleware(), userController.HandleLogout)
+		user.POST(("/get-contacts"), middleware.AuthMiddleware(), userController.HandleGetContacts)
+	}
+
+	messageController := controllers.NewMessageController()
+	message := api.Group("/message")
+	{
+		message.POST("/send-message", middleware.AuthMiddleware(), messageController.HandleSendMessage)
+		message.POST("/get-details", middleware.AuthMiddleware(), messageController.HandleGetConversationDetails)
+	}
+
+	friendController := controllers.NewFriendController()
+	friend := api.Group("/friend")
+	{
+		friend.POST("/add-friend", middleware.AuthMiddleware(), friendController.AddFriend)
+		friend.POST("/get-list", middleware.AuthMiddleware(), friendController.GetListFriend)
+		friend.POST("/confirm", middleware.AuthMiddleware(), friendController.ConfirmFriend)
+	}
+
+	websocket := api.Group("/ws")
+	{
+		websocket.GET("/", ws.HandleWebSocket)
+		websocket.POST("/online-users", ws.GetOnlineUsers)
 	}
 }

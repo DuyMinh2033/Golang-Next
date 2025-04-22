@@ -30,8 +30,8 @@ export async function fetcher<T = any>(
   url: string,
   options: FetcherOptions = {}
 ): Promise<T> {
-  const { method = "GET", body } = options;
-  const signed = body ? generateSignature(body) : null;
+  const { method = "POST", body = {} } = options;
+  const signed = generateSignature(body);
   const response = await fetch(`${BASE_URL}${url}`, {
     method,
     headers: {
@@ -46,12 +46,10 @@ export async function fetcher<T = any>(
     cache: "no-store",
   });
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({
-      message: `Fetch error: ${response.status}`,
-    }));
-    const error = new Error(errorData.message);
-    (error as any).status = response.status;
-    throw error;
+    const errorData = await response.json();
+    throw {
+      data: errorData,
+    };
   }
   return response.json();
 }

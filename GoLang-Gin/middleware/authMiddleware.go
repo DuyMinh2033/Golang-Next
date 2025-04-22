@@ -50,9 +50,7 @@ func AuthMiddleware() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Token invalid or user not cached"})
 			return
 		}
-		c.Set("user", gin.H{
-			"user_id": userID,
-		})
+		c.Set("user", userID)
 		c.Next()
 	}
 }

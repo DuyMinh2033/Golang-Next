@@ -1,10 +1,9 @@
-/* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { schemaLogin } from "./schema";
@@ -12,7 +11,9 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import { useMutation } from "@tanstack/react-query";
 import { fetcher } from "@/app/api/useApi";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/app/store/auth";
+import AuthImagePattern from "@/app/common/components/imagePattern";
+import toast from "react-hot-toast";
+import Loading from "@/app/common/components/Loading";
 
 type LoginRequest = {
   email: string;
@@ -30,8 +31,8 @@ const handleLogin = async (values: LoginRequest) => {
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
-  const { isLoggedIn, setIsLoggedIn } = useAuthStore();
-  const { mutate } = useMutation({
+
+  const { mutate, isPending } = useMutation({
     mutationFn: handleLogin,
   });
 
@@ -42,33 +43,31 @@ export default function LoginPage() {
   } = useForm({
     mode: "onChange",
     resolver: yupResolver(schemaLogin),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "minh@gmail.com", password: "123" },
   });
 
   const handleSubmitForm = (values: { email: string; password: string }) => {
     mutate(values, {
       onSuccess: (data) => {
-        if (data) {
-          setIsLoggedIn(true);
+        if (data?.status === "ok") {
+          toast.success("Login successful");
+          router.push("/chat");
         }
       },
-      onError: (error) => {
-        console.log("🚀 ~ handleSubmitForm ~ error:", error);
+      onError: () => {
+        toast.error("Login fail");
       },
     });
   };
 
-  useEffect(() => {
-    if (isLoggedIn) {
-      router.push("/");
-    }
-  }, [isLoggedIn]);
+  if (isPending) {
+    return <Loading />;
+  }
 
   return (
-    <div className="h-screen grid ">
+    <div className="h-screen w-full grid grid-cols-2">
       <div className="flex flex-col justify-center items-center p-6 sm:p-12">
         <div className="w-full max-w-md space-y-8">
-          {/* Logo */}
           <div className="text-center mb-8">
             <div className="flex flex-col items-center gap-2 group">
               <div
@@ -174,6 +173,7 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+      <AuthImagePattern title="Join our community" subtitle="sub" />
     </div>
   );
 }

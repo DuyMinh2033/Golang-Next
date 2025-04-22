@@ -5,7 +5,7 @@ import (
 	"ProjectGo/models"
 	"ProjectGo/utils"
 	"context"
-	"fmt"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -27,123 +27,237 @@ func NewUserController() *UserController {
 	}
 }
 
-func ensureEmailIndex(collection *mongo.Collection) error {
-	ctx, cancel := utils.MongoCtx()
-	defer cancel()
-	mod := mongo.IndexModel{
-		Keys:    bson.M{"email": 1},
-		Options: options.Index().SetUnique(true).SetName("email_unique_idx"),
-	}
-	_, err := collection.Indexes().CreateOne(ctx, mod)
-	return err
-}
-
+// controllers/user_controller.go
 func (uc *UserController) HandleSignUp(c *gin.Context) {
 	var user models.User
 	if !constants.BindJSONOrAbort(c, &user) {
 		return
 	}
 
-	// Create email index (once)
-	if err := ensureEmailIndex(uc.Collection); err != nil {
-		fmt.Println("err", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create email index"})
-		return
-	}
-	user.ID = primitive.NewObjectID()
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.PassWord), bcrypt.DefaultCost)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to hash password"})
-		return
-	}
-	user.PassWord = string(hashedPassword)
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
-	if _, err := uc.Collection.InsertOne(ctx, user); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to insert todo"})
+
+	err := uc.Collection.FindOne(ctx, bson.M{"email": user.Email}).Err()
+	if err == nil {
+		constants.ResponseError(c, http.StatusConflict, "Email already exists")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"message": "You have successfully registered an account.",
-		"status":  "ok",
-	})
+	if err != mongo.ErrNoDocuments {
+		constants.ResponseError(c, http.StatusBadRequest, "Database error")
+		return
+	}
+
+	user.ID = primitive.NewObjectID()
+
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.PassWord), bcrypt.DefaultCost)
+	if err != nil {
+		constants.ResponseError(c, http.StatusBadRequest, "Failed to hash password")
+		return
+	}
+
+	user.PassWord = string(hashedPassword)
+	if _, err := uc.Collection.InsertOne(ctx, user); err != nil {
+		constants.ResponseError(c, http.StatusBadRequest, "Failed to insert todo")
+		return
+	}
+	constants.ResponseSuccess(c, "You have successfully registered an account.", nil)
 }
 
 // login
 type LoginInput struct {
 	Email    string `json:"email" binding:"required,email"`
-	PassWord string `json:"password" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+type userAuth struct {
+	ID       primitive.ObjectID `bson:"_id"`
+	Password string             `bson:"password"`
 }
 
 func (uc *UserController) HandleSignIn(c *gin.Context) {
-	var loginRequest LoginInput
-	if !constants.BindJSONOrAbort(c, &loginRequest) {
+	var input LoginInput
+	if !constants.BindJSONOrAbort(c, &input) {
 		return
 	}
 
-	var user models.User
+	var user userAuth
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
-
-	err := uc.Collection.FindOne(ctx, bson.M{"email": loginRequest.Email}).Decode(&user)
+	//only need to _id, password
+	projection := bson.M{"_id": 1, "password": 1}
+	opts := options.FindOne().SetProjection(projection)
+	err := uc.Collection.FindOne(ctx, bson.M{"email": input.Email}, opts).Decode(&user)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
+		constants.ResponseError(c, http.StatusUnauthorized, "User not found")
 		return
 	}
 
-	if !constants.CheckPasswordHash(loginRequest.PassWord, user.PassWord) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
+	if !constants.CheckPasswordHash(input.Password, user.Password) {
+		constants.ResponseError(c, http.StatusUnauthorized, "Invalid password")
 		return
 	}
 
-	accessTokenString, err := utils.GenerateToken(user.ID, 10*time.Minute)
+	accessToken, err := utils.GenerateToken(user.ID, 60*time.Minute)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign accessToken"})
+		constants.ResponseError(c, http.StatusInternalServerError, "Could not sign access token")
 		return
 	}
 
-	refetchTokenString, err := utils.GenerateToken(user.ID, 24*time.Hour)
+	refreshToken, err := utils.GenerateToken(user.ID, 24*time.Hour)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not sign refetchToken"})
+		constants.ResponseError(c, http.StatusInternalServerError, "Could not sign refresh token")
 		return
 	}
 
-	go func() {
-		rdb := utils.GetRedis()
-		userId := user.ID.Hex()
-		key := "user:" + userId
-		err := rdb.Set(context.Background(), key, userId, 0).Err()
-		if err != nil {
-			fmt.Printf("Redis set error: %v\n", err)
-		}
-	}()
+	go func(uid string) {
+		_ = rdb.Set(context.Background(), "user:"+uid, uid, 0).Err()
+	}(user.ID.Hex())
 
-	c.SetCookie(
-		"access_token",
-		accessTokenString,
-		3600*24, // life time (1 day)
-		"/",     // path
-		"",      // use current domain name
-		false,   // Secure (only HTTPS)
-		false,   // HttpOnly (block JavaScript access)
-	)
-	c.SetCookie("refresh_token", refetchTokenString, 3600*24*7, "api/auth/refetch-token", "", false, false)
-
-	c.JSON(http.StatusOK, gin.H{
-		"message": "You have logged in successfully!",
-		"status":  "ok",
-	})
+	// Set cookies
+	c.SetCookie("access_token", accessToken, 86400, "/", "", false, false)
+	c.SetCookie("refresh_token", refreshToken, 86400*7, "api/auth/refetch-token", "", false, false)
+	constants.ResponseSuccess(c, "You have logged in successfully!", nil)
 }
 
 // getUser
+type UserIDStruct struct {
+	ID primitive.ObjectID `bson:"_id" json:"userId"`
+}
+
 func (uc *UserController) HandleGetUser(c *gin.Context) {
-	_, exists := c.Get("user")
+	var minimalUser UserIDStruct
+	userId, exists := c.Get("user")
+	if exists {
+		constants.ResponseSuccess(c, "User authenticated", gin.H{
+			"userId": userId,
+		})
+		return
+	}
+	ctx, cancel := utils.MongoCtx()
+	defer cancel()
+	userIdHex, err := primitive.ObjectIDFromHex(userId.(string))
+	if err != nil {
+		constants.ResponseError(c, http.StatusBadRequest, "Invalid ObjectID format")
+		return
+	}
+	//optimize query db
+	projection := bson.M{"_id": 1}
+	opts := options.FindOne().SetProjection(projection)
+	err = uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex}, opts).Decode(&minimalUser)
+	if err != nil {
+		constants.ResponseError(c, http.StatusUnauthorized, "User not found")
+		return
+	}
+	constants.ResponseSuccess(c, "User authenticated", gin.H{
+		"userId": minimalUser.ID,
+	})
+}
+
+func (uc *UserController) HandleLogout(c *gin.Context) {
+	userId, exists := c.Get("user")
 	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
+		constants.ResponseError(c, http.StatusBadRequest, "Invalid UserID")
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"message": "User authenticated",
-	})
+	err := rdb.Del(context.Background(), "user:"+userId.(string)).Err()
+	if err != nil {
+		constants.ResponseError(c, http.StatusInternalServerError, "Failed to delete Redis key")
+		return
+	}
+
+	c.SetCookie(
+		"access_token",
+		"",
+		-1,    // MaxAge < 0 => delete
+		"/",   // Same path as when it was set
+		"",    // Same domain
+		false, // Same Secure
+		false, // Same HttpOnly
+	)
+
+	c.SetCookie(
+		"refresh_token",
+		"",
+		-1,
+		"api/auth/refetch-token",
+		"",
+		false,
+		false,
+	)
+	constants.ResponseSuccess(c, "Logged out and all cookies cleared.", nil)
+}
+
+// get contacts
+type UserBrief struct {
+	ID    primitive.ObjectID `json:"id" bson:"_id"`
+	Name  string             `json:"name"`
+	Email string             `json:"email"`
+}
+
+func (uc *UserController) HandleGetContacts(c *gin.Context) {
+	userID, err := constants.ExtractUserID(c)
+	if err != nil {
+		constants.ResponseError(c, http.StatusUnauthorized, err.Error())
+		return
+	}
+
+	ctx, cancel := utils.MongoCtx()
+	defer cancel()
+	redisKey := "contacts:" + userID.Hex()
+	cached, err := rdb.Get(ctx, redisKey).Result()
+	if err == nil && cached != "" {
+		var cachedContacts []UserBrief
+		if err := json.Unmarshal([]byte(cached), &cachedContacts); err == nil {
+			constants.ResponseSuccess(c, "get contacts from cache", cachedContacts)
+			return
+		}
+	}
+
+	type ContactsStruct struct {
+		Contacts []primitive.ObjectID `json:"contacts"`
+	}
+	var contactsDoc ContactsStruct
+	projection := bson.M{"contacts": 1}
+	opts := options.FindOne().SetProjection(projection)
+	err = uc.Collection.FindOne(ctx, bson.M{"_id": userID}, opts).Decode(&contactsDoc)
+	if err != nil {
+		constants.ResponseError(c, http.StatusBadRequest, "User not found")
+		return
+	}
+
+	if len(contactsDoc.Contacts) == 0 {
+		constants.ResponseSuccess(c, "no contacts", []interface{}{})
+		return
+	}
+
+	cursor, err := uc.Collection.Find(ctx, bson.M{
+		"_id": bson.M{"$in": contactsDoc.Contacts},
+	}, options.Find().SetProjection(bson.M{
+		"_id":   1,
+		"name":  1,
+		"email": 1,
+	}))
+	if err != nil {
+		constants.ResponseError(c, http.StatusInternalServerError, "Failed to fetch contact details")
+		return
+	}
+	defer cursor.Close(ctx)
+
+	contacts := make([]UserBrief, 0, len(contactsDoc.Contacts)) // avoid memory reallocation
+	for cursor.Next(ctx) {
+		var user UserBrief
+		if err := cursor.Decode(&user); err != nil {
+			constants.ResponseError(c, http.StatusInternalServerError, "Failed to decode contact details")
+			return
+		}
+		contacts = append(contacts, user)
+	}
+	if err := cursor.Err(); err != nil {
+		constants.ResponseError(c, http.StatusInternalServerError, "Cursor error")
+		return
+	}
+	constants.ResponseSuccess(c, "get contacts with info successful", contacts)
+	jsonData, _ := json.Marshal(contacts)
+	rdb.Set(ctx, redisKey, jsonData, time.Minute*10)
 }
