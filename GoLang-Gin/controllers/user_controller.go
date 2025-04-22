@@ -5,6 +5,7 @@ import (
 	"ProjectGo/models"
 	"ProjectGo/utils"
 	"context"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -109,7 +110,6 @@ func (uc *UserController) HandleSignIn(c *gin.Context) {
 	}
 
 	go func(uid string) {
-		rdb := utils.GetRedis()
 		_ = rdb.Set(context.Background(), "user:"+uid, uid, 0).Err()
 	}(user.ID.Hex())
 
@@ -127,8 +127,10 @@ type UserIDStruct struct {
 func (uc *UserController) HandleGetUser(c *gin.Context) {
 	var minimalUser UserIDStruct
 	userId, exists := c.Get("user")
-	if !exists {
-		constants.ResponseError(c, http.StatusUnauthorized, "User not authorized")
+	if exists {
+		constants.ResponseSuccess(c, "User authenticated", gin.H{
+			"userId": userId,
+		})
 		return
 	}
 	ctx, cancel := utils.MongoCtx()
@@ -152,6 +154,18 @@ func (uc *UserController) HandleGetUser(c *gin.Context) {
 }
 
 func (uc *UserController) HandleLogout(c *gin.Context) {
+	userId, exists := c.Get("user")
+	if !exists {
+		constants.ResponseError(c, http.StatusBadRequest, "Invalid UserID")
+		return
+	}
+
+	err := rdb.Del(context.Background(), "user:"+userId.(string)).Err()
+	if err != nil {
+		constants.ResponseError(c, http.StatusInternalServerError, "Failed to delete Redis key")
+		return
+	}
+
 	c.SetCookie(
 		"access_token",
 		"",
@@ -175,6 +189,11 @@ func (uc *UserController) HandleLogout(c *gin.Context) {
 }
 
 // get contacts
+type UserBrief struct {
+	ID    primitive.ObjectID `json:"id" bson:"_id"`
+	Name  string             `json:"name"`
+	Email string             `json:"email"`
+}
 
 func (uc *UserController) HandleGetContacts(c *gin.Context) {
 	userID, err := constants.ExtractUserID(c)
@@ -185,6 +204,16 @@ func (uc *UserController) HandleGetContacts(c *gin.Context) {
 
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
+	redisKey := "contacts:" + userID.Hex()
+	cached, err := rdb.Get(ctx, redisKey).Result()
+	if err == nil && cached != "" {
+		var cachedContacts []UserBrief
+		if err := json.Unmarshal([]byte(cached), &cachedContacts); err == nil {
+			constants.ResponseSuccess(c, "get contacts from cache", cachedContacts)
+			return
+		}
+	}
+
 	type ContactsStruct struct {
 		Contacts []primitive.ObjectID `json:"contacts"`
 	}
@@ -200,12 +229,6 @@ func (uc *UserController) HandleGetContacts(c *gin.Context) {
 	if len(contactsDoc.Contacts) == 0 {
 		constants.ResponseSuccess(c, "no contacts", []interface{}{})
 		return
-	}
-
-	type UserBrief struct {
-		ID    primitive.ObjectID `json:"id" bson:"_id"`
-		Name  string             `json:"name"`
-		Email string             `json:"email"`
 	}
 
 	cursor, err := uc.Collection.Find(ctx, bson.M{
@@ -234,6 +257,7 @@ func (uc *UserController) HandleGetContacts(c *gin.Context) {
 		constants.ResponseError(c, http.StatusInternalServerError, "Cursor error")
 		return
 	}
-
 	constants.ResponseSuccess(c, "get contacts with info successful", contacts)
+	jsonData, _ := json.Marshal(contacts)
+	rdb.Set(ctx, redisKey, jsonData, time.Minute*10)
 }

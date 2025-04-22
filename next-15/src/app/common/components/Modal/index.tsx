@@ -33,11 +33,12 @@ const Modal: React.FC<ModalProps> = ({
     handleSubmit,
     control,
     formState: {},
+    watch,
   } = useForm({
     mode: "onChange",
     defaultValues: { email: "" },
   });
-
+  const [email] = watch(["email"]);
   useEffect(() => {
     const dialogNode = dialogRef.current;
     if (!dialogNode) return;
@@ -96,6 +97,7 @@ const Modal: React.FC<ModalProps> = ({
             <Button
               type="button"
               label="Add Contact"
+              disabled={!email}
               onClick={handleSubmit(onSubmit)}
             />
           </div>
