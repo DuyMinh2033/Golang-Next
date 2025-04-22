@@ -22,7 +22,7 @@ export const closeSocket = () => {
   }
 };
 
-export function useInitSocket(userId?: string) {
+export function useInitSocket(userId?: string, dataUpdatedAt?: number) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!userId) return;
@@ -35,5 +35,5 @@ export function useInitSocket(userId?: string) {
       }
     });
     return () => closeSocket();
-  }, [userId]);
+  }, [dataUpdatedAt]);
 }

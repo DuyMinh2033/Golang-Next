@@ -5,11 +5,7 @@ import (
 	"ProjectGo/models"
 	"ProjectGo/utils"
 	"ProjectGo/ws"
-	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
-	"sort"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -43,15 +39,6 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid input"})
-		return
-	}
-
-	ids := []string{userId.(string), input.ReceiverID}
-	sort.Strings(ids)
-	cacheKey := fmt.Sprintf("conversation:%s:%s", ids[0], ids[1])
-
-	if err := rdb.Del(context.Background(), cacheKey).Err(); err != nil {
-		constants.ResponseError(c, http.StatusInternalServerError, "Failed to delete Redis key")
 		return
 	}
 
@@ -119,18 +106,6 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
 		return
 	}
-	// get value from cache
-	ids := []string{rawUserID.(string), request.ReceiverId}
-	sort.Strings(ids)
-	cacheKey := fmt.Sprintf("conversation:%s:%s", ids[0], ids[1])
-	val, err := rdb.Get(context.Background(), cacheKey).Result()
-	if err == nil {
-		var cached []Res
-		if jsonErr := json.Unmarshal([]byte(val), &cached); jsonErr == nil {
-			c.JSON(http.StatusOK, gin.H{"conversations": cached})
-			return
-		}
-	}
 
 	receiverId, err := primitive.ObjectIDFromHex(request.ReceiverId)
 	if err != nil {
@@ -192,6 +167,4 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 		conversations[i], conversations[j] = conversations[j], conversations[i]
 	}
 	c.JSON(http.StatusOK, gin.H{"conversations": conversations})
-	jsonData, _ := json.Marshal(conversations)
-	rdb.Set(ctx, cacheKey, jsonData, 5*time.Minute)
 }

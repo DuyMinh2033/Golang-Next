@@ -7,7 +7,7 @@ const QueryClientProviderWrapper = ({ children }: { children: ReactNode }) => {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 1000 * 60 * 5 },
+          queries: { gcTime: 1000 * 60 * 5 },
         },
       })
   );

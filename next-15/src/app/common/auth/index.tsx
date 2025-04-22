@@ -40,7 +40,7 @@ export default function AuthSyncProvider({
     }
   }, [dataUpdatedAt]);
 
-  useInitSocket(userId);
+  useInitSocket(userId, dataUpdatedAt);
 
   useEffect(() => {
     const err = error as CustomError;

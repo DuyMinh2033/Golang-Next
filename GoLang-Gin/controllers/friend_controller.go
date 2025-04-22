@@ -57,15 +57,20 @@ func (fc *FriendController) AddFriend(c *gin.Context) {
 		return
 	}
 
-	err = fc.Collection.FindOne(ctx, bson.M{"to": userIdTo.ID}, opts).Err()
-	if err == nil {
-		constants.ResponseError(c, http.StatusConflict, "You already add friend")
-		return
-	}
-
 	userIdHex, err := primitive.ObjectIDFromHex(userId.(string))
 	if err != nil {
 		constants.ResponseError(c, http.StatusBadRequest, "Invalid ObjectID format")
+		return
+	}
+	
+	if userIdHex == userIdTo.ID {
+		constants.ResponseError(c, http.StatusBadRequest, "Can't request to be friends this email")
+		return
+	}
+
+	err = fc.Collection.FindOne(ctx, bson.M{"to": userIdTo.ID}, opts).Err()
+	if err == nil {
+		constants.ResponseError(c, http.StatusConflict, "You already add friend")
 		return
 	}
 
