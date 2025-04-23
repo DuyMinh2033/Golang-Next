@@ -5,7 +5,10 @@ import (
 	"ProjectGo/models"
 	"ProjectGo/utils"
 	"ProjectGo/ws"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -68,8 +71,6 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		CreatedAt:  time.Now(),
 	}
 
-	go ws.NotifyForReceiver(msg.ReceiverID.Hex(), msg.Text)
-
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
 	res, err := mc.Collection.InsertOne(ctx, msg)
@@ -79,6 +80,13 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		return
 	}
 
+	if cacheKey := createKeyMessage(userId.(string), input.ReceiverID); cacheKey != "" {
+		if err := rdb.Del(ctx, cacheKey).Err(); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "del key redis error"})
+			return
+		}
+	}
+	defer ws.NotifyForReceiver(msg.ReceiverID.Hex(), msg.Text)
 	msg.ID = res.InsertedID.(primitive.ObjectID)
 	c.JSON(http.StatusOK, msg)
 }
@@ -101,18 +109,17 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 		return
 	}
 
-	rawUserID, exists := c.Get("user")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
-		return
-	}
-
 	receiverId, err := primitive.ObjectIDFromHex(request.ReceiverId)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid receiverId"})
 		return
 	}
 
+	rawUserID, exists := c.Get("user")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
+		return
+	}
 	userID, err := primitive.ObjectIDFromHex(rawUserID.(string))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid userId"})
@@ -121,6 +128,19 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
+
+	// get cache
+	cacheKey := createKeyMessage(rawUserID.(string), request.ReceiverId)
+	if request.Page == 0 {
+		cached, err := rdb.Get(ctx, cacheKey).Result()
+		if err == nil && cached != "" {
+			var cachedData []Res
+			if err := json.Unmarshal([]byte(cached), &cachedData); err == nil {
+				c.JSON(http.StatusOK, gin.H{"conversations": cachedData})
+				return
+			}
+		}
+	}
 
 	filter := bson.M{
 		"$or": []bson.M{
@@ -166,5 +186,18 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 	for i, j := 0, len(conversations)-1; i < j; i, j = i+1, j-1 {
 		conversations[i], conversations[j] = conversations[j], conversations[i]
 	}
+
+	if request.Page == 0 {
+		if convBytes, err := json.Marshal(conversations); err == nil {
+			rdb.Set(ctx, cacheKey, convBytes, 5*time.Minute)
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{"conversations": conversations})
+}
+
+func createKeyMessage(userId, receiverId string) string {
+	keys := []string{userId, receiverId}
+	sort.Strings(keys)
+	return fmt.Sprintf("conv:%s:%s", keys[0], keys[1])
 }
