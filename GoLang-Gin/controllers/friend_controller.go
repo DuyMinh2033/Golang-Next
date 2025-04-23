@@ -5,8 +5,10 @@ import (
 	"ProjectGo/models"
 	"ProjectGo/utils"
 	"context"
+	"encoding/json"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
@@ -99,6 +101,16 @@ func (fc *FriendController) GetListFriend(c *gin.Context) {
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
 
+	// get value from cache
+	cacheKey := "listFr:" + userID.Hex()
+	if result, err := rdb.Get(ctx, cacheKey).Result(); result != "" && err == nil {
+		var cacheData []interface{}
+		if err := json.Unmarshal([]byte(result), &cacheData); err == nil {
+			constants.ResponseSuccess(c, "list friends from cache", cacheData)
+			return
+		}
+	}
+
 	filter := bson.M{
 		"$or": []bson.M{
 			{"from": userID},
@@ -184,6 +196,9 @@ func (fc *FriendController) GetListFriend(c *gin.Context) {
 		}
 		results = append(results, result)
 	}
+
+	convertToJson, _ := json.Marshal(results)
+	_ = rdb.Set(ctx, cacheKey, convertToJson, 5*time.Minute).Err()
 	constants.ResponseSuccess(c, "get list friend successful", results)
 }
 

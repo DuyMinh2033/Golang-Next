@@ -28,20 +28,20 @@ func NewMessageController() *MessageController {
 	}
 }
 
+var input struct {
+	ReceiverID string `json:"receiverId"`
+	Text       string `json:"text"`
+	Image      string `json:"image"`
+}
+
 func (mc *MessageController) HandleSendMessage(c *gin.Context) {
-	var input struct {
-		SenderID   string `json:"senderId"`
-		ReceiverID string `json:"receiverId"`
-		Text       string `json:"text"`
-		Image      string `json:"image"`
-	}
 	userId, exists := c.Get("user")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authorized"})
 		return
 	}
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid input"})
+	if err := c.ShouldBindJSON(&input); err != nil || input.Text == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid input or empty message"})
 		return
 	}
 
@@ -54,11 +54,6 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 	receiverObjID, err := primitive.ObjectIDFromHex(input.ReceiverID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid receiver ID"})
-		return
-	}
-
-	if input.Text == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Message must have text"})
 		return
 	}
 
@@ -86,9 +81,11 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 			return
 		}
 	}
-	defer ws.NotifyForReceiver(msg.ReceiverID.Hex(), msg.Text)
+
+	go ws.NotifyForReceiver(msg.ReceiverID.Hex(), msg.Text)
+
 	msg.ID = res.InsertedID.(primitive.ObjectID)
-	c.JSON(http.StatusOK, msg)
+	constants.ResponseSuccess(c, "send message successful", msg)
 }
 
 type RequestGetConversationDetails struct {
