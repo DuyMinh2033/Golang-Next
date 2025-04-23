@@ -128,7 +128,7 @@ func (uc *UserController) HandleGetUser(c *gin.Context) {
 	var minimalUser UserIDStruct
 	userId, exists := c.Get("user")
 	if exists {
-		constants.ResponseSuccess(c, "User authenticated", gin.H{
+		constants.ResponseSuccess(c, "User authenticated from cached", gin.H{
 			"userId": userId,
 		})
 		return

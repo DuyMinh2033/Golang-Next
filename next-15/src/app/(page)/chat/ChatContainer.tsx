@@ -95,14 +95,12 @@ const ChatContainer = () => {
   };
 
   useEffect(() => {
-    if (data?.conversations) {
-      setMessages((prev) =>
-        page === 0 ? data.conversations : [...data.conversations, ...prev]
-      );
-    } else if (data?.conversations === null && hasMoreMessages) {
+    if (data?.data) {
+      setMessages((prev) => (page === 0 ? data.data : [...data.data, ...prev]));
+    } else if (data?.data === null && hasMoreMessages) {
       setHasMoreMessages(false);
     }
-  }, [data?.conversations]);
+  }, [data?.data]);
 
   useEffect(() => {
     if (messageEndRef.current && firstRender) {

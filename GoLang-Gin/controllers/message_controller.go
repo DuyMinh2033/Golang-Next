@@ -136,7 +136,7 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 		if err == nil && cached != "" {
 			var cachedData []Res
 			if err := json.Unmarshal([]byte(cached), &cachedData); err == nil {
-				c.JSON(http.StatusOK, gin.H{"conversations": cachedData})
+				constants.ResponseSuccess(c, "conversations from cache", cachedData)
 				return
 			}
 		}
@@ -192,8 +192,7 @@ func (mc *MessageController) HandleGetConversationDetails(c *gin.Context) {
 			rdb.Set(ctx, cacheKey, convBytes, 5*time.Minute)
 		}
 	}
-
-	c.JSON(http.StatusOK, gin.H{"conversations": conversations})
+	constants.ResponseSuccess(c, "get conversations successful", conversations)
 }
 
 func createKeyMessage(userId, receiverId string) string {
