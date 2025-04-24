@@ -8,7 +8,7 @@ import toast from "react-hot-toast";
 import { usePathname, useRouter } from "next/navigation";
 import { useInitSocket } from "@/app/hook/useInitSocket";
 import { useAuthStore } from "@/app/store/auth";
-const HIDDEN_HEADER_PATHS = ["/login", "/sign-up"];
+const HIDDEN_HEADER_PATHS = ["/login", "/sign-up", "/"];
 type CustomError = {
   data?: {
     error?: string;
@@ -30,7 +30,7 @@ export default function AuthSyncProvider({
     queryFn: async () => await fetcher("/auth/get-user"),
     retry: 0,
     enabled: !IgnoreCheckAuth,
-  });
+  }); 
 
   const route = useRouter();
   const userId = data?.data?.userId;
