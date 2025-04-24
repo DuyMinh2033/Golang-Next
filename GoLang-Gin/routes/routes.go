@@ -3,7 +3,6 @@ package routes
 import (
 	"ProjectGo/controllers"
 	"ProjectGo/middleware"
-	"ProjectGo/ws"
 
 	"github.com/gin-gonic/gin"
 )
@@ -48,7 +47,7 @@ func RegisterRoutes(r *gin.Engine) {
 
 	websocket := api.Group("/ws")
 	{
-		websocket.GET("/", ws.HandleWebSocket)
-		websocket.POST("/online-users", ws.GetOnlineUsers)
+		websocket.GET("/", controllers.HandleWebSocket)
+		websocket.POST("/online-users", controllers.GetOnlineUsers)
 	}
 }
