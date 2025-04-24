@@ -81,15 +81,17 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		}
 	}
 
-	go NotifyForReceiver(msg.ReceiverID.Hex(), struct {
+	type Res struct {
 		Text       string             `json:"text"`
 		ReceiverID primitive.ObjectID `json:"receiverId"`
 		CreatedAt  time.Time          `json:"createdAt"`
 		Image      string             `json:"image"`
-	}{Text: msg.Text, Image: msg.Image, CreatedAt: msg.CreatedAt, ReceiverID: msg.ReceiverID})
+	}
+	response := Res{Text: msg.Text, Image: msg.Image, CreatedAt: msg.CreatedAt, ReceiverID: msg.ReceiverID}
+	go NotifyForReceiver(msg.ReceiverID.Hex(), response)
 
 	msg.ID = res.InsertedID.(primitive.ObjectID)
-	constants.ResponseSuccess(c, "send message successful", msg)
+	constants.ResponseSuccess(c, "send message successful", response)
 }
 
 type RequestGetConversationDetails struct {

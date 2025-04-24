@@ -5,7 +5,7 @@ import ChatHeader from "@/app/common/components/chatheader";
 import MessageInput, { FormValues } from "@/app/common/components/messageInput";
 import MessageSkeleton from "@/app/common/components/skeletor/MessageSkeleton ";
 import { useChat } from "@/app/store/useChat";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -46,7 +46,6 @@ const ChatContainer = () => {
   const { selectedUser, messages, setMessages } = useChat();
 
   const { userInfo } = useAuthStore();
-  const queryClient = useQueryClient();
   const messageEndRef = useRef<HTMLDivElement | null>(null);
   const [page, setPage] = useState(0);
 
@@ -83,15 +82,13 @@ const ChatContainer = () => {
         image,
       },
       {
-        onSuccess: () => {
+        onSuccess: (data) => {
           if (ignoreScrollToMessage.current) {
             ignoreScrollToMessage.current = false;
           }
           methods.setValue("text", "");
           methods.setValue("image", "");
-          queryClient.invalidateQueries({
-            queryKey: ["get-chat-details", selectedUser],
-          });
+          setMessages((prev) => [...prev, data?.data]);
         },
       }
     );
