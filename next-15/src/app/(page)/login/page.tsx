@@ -9,23 +9,15 @@ import { Controller, useForm } from "react-hook-form";
 import { schemaLogin } from "./schema";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useMutation } from "@tanstack/react-query";
-import { fetcher } from "@/app/api/useApi";
 import { useRouter } from "next/navigation";
 import AuthImagePattern from "@/app/common/components/imagePattern";
 import toast from "react-hot-toast";
 import Loading from "@/app/common/components/Loading";
+import { handleLogin } from "@/app/api/callApi";
 
-type LoginRequest = {
+export type LoginRequest = {
   email: string;
   password: string;
-};
-
-const handleLogin = async (values: LoginRequest) => {
-  const response = await fetcher("/auth/sign-in", {
-    method: "POST",
-    body: values,
-  });
-  return response;
 };
 
 export default function LoginPage() {
