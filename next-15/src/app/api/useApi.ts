@@ -87,8 +87,7 @@ export async function fetcher<T = any>(
       Cookie: accessToken ? `access_token=${accessToken}` : "",
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
-    credentials: "include",
-    cache: "no-store",
+    //credentials: "include",
   });
 
   const setCookieHeader = response.headers.get("set-cookie");

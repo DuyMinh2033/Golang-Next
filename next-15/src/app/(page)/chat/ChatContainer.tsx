@@ -64,7 +64,7 @@ const ChatContainer = () => {
     enabled: !!selectedUser && !!userInfo.userId,
   });
 
-  const { mutate } = useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: async (values: RequestType) => {
       return await fetcher("/message/send-message", { body: values });
     },
@@ -144,7 +144,6 @@ const ChatContainer = () => {
           onScroll={handleScroll}
         >
           {isFetching && page > 0 && <LoadMore />}
-
           {messages.length > 0 &&
             messages.map((message: Response, index) => (
               <div
@@ -187,6 +186,9 @@ const ChatContainer = () => {
                 </div>
               </div>
             ))}
+          {isPending && (
+            <p className="right-14  text-sm absolute">sending...</p>
+          )}
         </div>
       )}
       <FormProvider {...methods}>
