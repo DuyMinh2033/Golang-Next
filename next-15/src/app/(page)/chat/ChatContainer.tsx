@@ -46,7 +46,6 @@ const ChatContainer = () => {
   const { selectedUser, messages, setMessages } = useChat();
 
   const { userInfo } = useAuthStore();
-  const messageEndRef = useRef<HTMLDivElement | null>(null);
   const [page, setPage] = useState(0);
 
   const scrollHeightBefore = useRef<number>(0);
@@ -105,10 +104,13 @@ const ChatContainer = () => {
   useEffect(() => {
     if (
       !ignoreScrollToMessage.current &&
-      messageEndRef.current &&
+      containerRef.current &&
       messages.length > 0
     ) {
-      messageEndRef.current.scrollIntoView({ behavior: "smooth" });
+      containerRef.current.scrollTo({
+        top: containerRef.current.scrollHeight,
+        behavior: "smooth",
+      });
     }
   }, [messages.length]);
 
@@ -124,7 +126,6 @@ const ChatContainer = () => {
   useLayoutEffect(() => {
     // run before dom is rendered
     if (ignoreScrollToMessage.current && containerRef.current && page > 0) {
-      console.log("run at useLayoutEffect");
       const current = containerRef.current;
       const newScrollHeight = current.scrollHeight;
       const diff = newScrollHeight - scrollHeightBefore.current;
@@ -133,7 +134,7 @@ const ChatContainer = () => {
   }, [messages]);
 
   return (
-    <div className="flex-1 flex flex-col overflow-auto">
+    <div className="flex-1 flex flex-col overflow-auto scroll-smooth">
       <ChatHeader />
       {page === 0 && isLoading ? (
         <MessageSkeleton />
@@ -153,7 +154,6 @@ const ChatContainer = () => {
                     ? "chat-start"
                     : "chat-end"
                 }`}
-                ref={messageEndRef}
               >
                 <div className=" chat-image avatar">
                   <div className="size-10 rounded-full border">
