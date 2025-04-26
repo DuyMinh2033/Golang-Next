@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { fetcher } from "@/app/api/useApi";
+
 import { useAuthStore } from "@/app/store/auth";
 import { useMutation } from "@tanstack/react-query";
 import { LogOut, MessageSquare, Settings, User } from "lucide-react";
@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import Loading from "../Loading";
 import { closeSocket } from "@/app/hook/useInitSocket";
+import { handleLogout } from "@/app/api/callApi";
 
 const Header = () => {
   const { userInfo, setUserInfo } = useAuthStore();
@@ -16,9 +17,7 @@ const Header = () => {
   const typeButton = isLogin ? "Logout" : "Login";
   const router = useRouter();
   const { mutate: mutateLogout, isPending } = useMutation({
-    mutationFn: async (values: any) => {
-      return fetcher("/auth/logout", { body: values });
-    },
+    mutationFn: handleLogout,
   });
 
   if (isPending) {

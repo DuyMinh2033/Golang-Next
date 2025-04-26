@@ -1,11 +1,17 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Header from "./common/components/header";
 import { Toaster } from "react-hot-toast";
 import QueryClientProviderWrapper from "./QueryClientProviderWrapper";
-import AuthSyncProvider from "./common/auth";
-import { Suspense } from "react";
 import Loading from "./common/components/Loading";
+import dynamic from "next/dynamic";
+
+const Header = dynamic(() => import("./common/components/header"), {
+  loading: () => <Loading />,
+});
+
+const AuthSyncProvider = dynamic(() => import("./common/auth"), {
+  loading: () => <Loading />,
+});
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,11 +34,9 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <QueryClientProviderWrapper>
-          <Suspense fallback={<Loading />}>
-            <Header />
-            <AuthSyncProvider>{children}</AuthSyncProvider>
-            <Toaster />
-          </Suspense>
+          <Header />
+          <AuthSyncProvider>{children}</AuthSyncProvider>
+          <Toaster />
         </QueryClientProviderWrapper>
       </body>
     </html>

@@ -1,6 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 "use client";
-import { fetcher } from "@/app/api/useApi";
 import { useQuery } from "@tanstack/react-query";
 import { ReactNode, useEffect } from "react";
 import Loading from "../components/Loading";
@@ -8,12 +7,9 @@ import toast from "react-hot-toast";
 import { usePathname, useRouter } from "next/navigation";
 import { useInitSocket } from "@/app/hook/useInitSocket";
 import { useAuthStore } from "@/app/store/auth";
-const HIDDEN_HEADER_PATHS = ["/login", "/sign-up"];
-type CustomError = {
-  data?: {
-    error?: string;
-  };
-};
+import { handleGetDetailUser } from "@/app/api/callApi";
+const HIDDEN_HEADER_PATHS = ["/login", "/sign-up", "/"];
+
 const listMessageErr = ["Invalid token", "Missing token"];
 
 export default function AuthSyncProvider({
@@ -27,7 +23,7 @@ export default function AuthSyncProvider({
 
   const { data, isLoading, error, dataUpdatedAt } = useQuery({
     queryKey: ["get-user"],
-    queryFn: async () => await fetcher("/auth/get-user"),
+    queryFn: handleGetDetailUser,
     retry: 0,
     enabled: !IgnoreCheckAuth,
   });
@@ -43,12 +39,11 @@ export default function AuthSyncProvider({
   useInitSocket(userId, dataUpdatedAt);
 
   useEffect(() => {
-    const err = error as CustomError;
-    if (listMessageErr.includes(err?.data?.error || "")) {
+    if (listMessageErr.includes(error?.message || "")) {
       toast.error("login required");
       route.push("/login");
     }
-  }, [error]);
+  }, [error?.message]);
 
   if (isLoading) return <Loading />;
 

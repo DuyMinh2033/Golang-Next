@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useChat } from "../store/useChat";
 
 let socket: WebSocket | null = null;
 
@@ -24,6 +25,8 @@ export const closeSocket = () => {
 
 export function useInitSocket(userId?: string, dataUpdatedAt?: number) {
   const queryClient = useQueryClient();
+  const { setMessages } = useChat();
+
   useEffect(() => {
     if (!userId) return;
     initSocket(userId, (msg) => {
@@ -31,7 +34,9 @@ export function useInitSocket(userId?: string, dataUpdatedAt?: number) {
       if (["USER_ONLINE", "USER_OFFLINE"].includes(type)) {
         queryClient.invalidateQueries({ queryKey: ["get-user-online"] });
       } else if (type === "NEW_MESSAGE") {
-        queryClient.invalidateQueries({ queryKey: ["get-chat-details"] });
+        if (msg?.message?.data) {
+          setMessages((prev) => [...prev, msg.message.data]);
+        }
       }
     });
     return () => closeSocket();

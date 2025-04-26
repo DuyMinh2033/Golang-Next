@@ -5,7 +5,7 @@ import ChatHeader from "@/app/common/components/chatheader";
 import MessageInput, { FormValues } from "@/app/common/components/messageInput";
 import MessageSkeleton from "@/app/common/components/skeletor/MessageSkeleton ";
 import { useChat } from "@/app/store/useChat";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -33,7 +33,6 @@ type Response = {
   createdAt: string;
   receiverId: string;
 };
-let firstRender = true;
 
 const ChatContainer = () => {
   const methods = useForm<FormValues>({
@@ -41,16 +40,15 @@ const ChatContainer = () => {
     resolver: yupResolver(schemaChat),
     defaultValues: { text: "", image: "" },
   });
+  const ignoreScrollToMessage = useRef(false);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { selectedUser } = useChat();
+  const { selectedUser, messages, setMessages } = useChat();
 
   const { userInfo } = useAuthStore();
-  const queryClient = useQueryClient();
-  const messageEndRef = useRef<HTMLDivElement | null>(null);
   const [page, setPage] = useState(0);
 
   const scrollHeightBefore = useRef<number>(0);
-  const [messages, setMessages] = useState<Response[]>([]);
   const [hasMoreMessages, setHasMoreMessages] = useState(true);
 
   const { data, isLoading, isFetching } = useQuery({
@@ -60,11 +58,12 @@ const ChatContainer = () => {
         method: "POST",
         body: { page, limit: 10, receiverId: selectedUser },
       }),
-    staleTime: 5000,
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 5,
     enabled: !!selectedUser && !!userInfo.userId,
   });
 
-  const { mutate } = useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: async (values: RequestType) => {
       return await fetcher("/message/send-message", { body: values });
     },
@@ -82,13 +81,13 @@ const ChatContainer = () => {
         image,
       },
       {
-        onSuccess: () => {
-          firstRender = true;
+        onSuccess: (data) => {
+          if (ignoreScrollToMessage.current) {
+            ignoreScrollToMessage.current = false;
+          }
           methods.setValue("text", "");
           methods.setValue("image", "");
-          queryClient.invalidateQueries({
-            queryKey: ["get-chat-details", selectedUser],
-          });
+          setMessages((prev) => [...prev, data?.data]);
         },
       }
     );
@@ -96,23 +95,29 @@ const ChatContainer = () => {
 
   useEffect(() => {
     if (data?.data) {
-      setMessages((prev) => (page === 0 ? data.data : [...data.data, ...prev]));
+      setMessages(page === 0 ? data.data : [...data.data, ...messages]);
     } else if (data?.data === null && hasMoreMessages) {
       setHasMoreMessages(false);
     }
   }, [data?.data]);
 
   useEffect(() => {
-    if (messageEndRef.current && firstRender) {
-      console.log("run");
-      firstRender = false;
-      messageEndRef.current.scrollIntoView({ behavior: "smooth" });
+    if (
+      !ignoreScrollToMessage.current &&
+      containerRef.current &&
+      messages.length > 0
+    ) {
+      containerRef.current.scrollTo({
+        top: containerRef.current.scrollHeight,
+        behavior: "smooth",
+      });
     }
-  }, [messages]);
+  }, [messages.length]);
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const target = e.currentTarget;
     if (target.scrollTop === 0 && hasMoreMessages) {
+      ignoreScrollToMessage.current = true;
       scrollHeightBefore.current = target.scrollHeight;
       setPage((prev) => prev + 1);
     }
@@ -120,8 +125,7 @@ const ChatContainer = () => {
 
   useLayoutEffect(() => {
     // run before dom is rendered
-    if (!firstRender && containerRef.current && page > 0) {
-      console.log("run at useLayoutEffect");
+    if (ignoreScrollToMessage.current && containerRef.current && page > 0) {
       const current = containerRef.current;
       const newScrollHeight = current.scrollHeight;
       const diff = newScrollHeight - scrollHeightBefore.current;
@@ -130,7 +134,7 @@ const ChatContainer = () => {
   }, [messages]);
 
   return (
-    <div className="flex-1 flex flex-col overflow-auto">
+    <div className="flex-1 flex flex-col overflow-auto scroll-smooth">
       <ChatHeader />
       {page === 0 && isLoading ? (
         <MessageSkeleton />
@@ -141,7 +145,6 @@ const ChatContainer = () => {
           onScroll={handleScroll}
         >
           {isFetching && page > 0 && <LoadMore />}
-
           {messages.length > 0 &&
             messages.map((message: Response, index) => (
               <div
@@ -151,7 +154,6 @@ const ChatContainer = () => {
                     ? "chat-start"
                     : "chat-end"
                 }`}
-                ref={messageEndRef}
               >
                 <div className=" chat-image avatar">
                   <div className="size-10 rounded-full border">
@@ -184,6 +186,9 @@ const ChatContainer = () => {
                 </div>
               </div>
             ))}
+          {isPending && (
+            <p className="right-14  text-sm absolute">sending...</p>
+          )}
         </div>
       )}
       <FormProvider {...methods}>

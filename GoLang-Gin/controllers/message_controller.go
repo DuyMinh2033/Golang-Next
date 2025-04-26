@@ -4,7 +4,6 @@ import (
 	"ProjectGo/constants"
 	"ProjectGo/models"
 	"ProjectGo/utils"
-	"ProjectGo/ws"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -82,10 +81,17 @@ func (mc *MessageController) HandleSendMessage(c *gin.Context) {
 		}
 	}
 
-	go ws.NotifyForReceiver(msg.ReceiverID.Hex(), msg.Text)
+	type Res struct {
+		Text       string             `json:"text"`
+		ReceiverID primitive.ObjectID `json:"receiverId"`
+		CreatedAt  time.Time          `json:"createdAt"`
+		Image      string             `json:"image"`
+	}
+	response := Res{Text: msg.Text, Image: msg.Image, CreatedAt: msg.CreatedAt, ReceiverID: msg.ReceiverID}
+	go NotifyForReceiver(msg.ReceiverID.Hex(), response)
 
 	msg.ID = res.InsertedID.(primitive.ObjectID)
-	constants.ResponseSuccess(c, "send message successful", msg)
+	constants.ResponseSuccess(c, "send message successful", response)
 }
 
 type RequestGetConversationDetails struct {
