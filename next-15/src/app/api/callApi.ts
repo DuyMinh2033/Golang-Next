@@ -22,3 +22,12 @@ export const handleLogout = async ({}) => {
 export const handleAddFriends = async (value: { email: string }) => {
   return await fetcher("/friend/add-friend", { body: value });
 };
+
+export const handleUploadImg = async (file: string) => {
+  const data = await fetch("http://localhost:3000/api/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file }),
+  });
+  return await data.json();
+};

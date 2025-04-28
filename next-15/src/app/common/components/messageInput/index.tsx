@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import Image from "next/image";
 import { Controller, useFormContext } from "react-hook-form";
 import { useMutation } from "@tanstack/react-query";
+import { handleUploadImg } from "@/app/api/callApi";
 
 export interface FormValues {
   text: string;
@@ -24,14 +25,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
     watch,
   } = useFormContext<FormValues>();
   const { mutate, isPending } = useMutation({
-    mutationFn: async (file: string) => {
-      const data = await fetch("/api/upload", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file }),
-      });
-      return await data.json();
-    },
+    mutationFn: handleUploadImg,
   });
 
   const loadImg = async (file: File | null | undefined) => {
@@ -56,7 +50,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    loadImg(file);
+    if (!image) loadImg(file);
   };
 
   const removeImage = () => {
@@ -107,6 +101,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
                 value={value}
                 onChange={onChange}
                 onPaste={(e) => {
+                  if (image) return;
                   const file = e.clipboardData.files?.[0];
                   loadImg(file);
                 }}
