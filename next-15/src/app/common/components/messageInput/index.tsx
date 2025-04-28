@@ -4,6 +4,7 @@ import { Image as IMG, Send, X } from "lucide-react";
 import toast from "react-hot-toast";
 import Image from "next/image";
 import { Controller, useFormContext } from "react-hook-form";
+import { useMutation } from "@tanstack/react-query";
 
 export interface FormValues {
   text: string;
@@ -22,14 +23,29 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
     formState: { isValid },
     watch,
   } = useFormContext<FormValues>();
+  const { mutate, isPending } = useMutation({
+    mutationFn: async (file: string) => {
+      const data = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file }),
+      });
+      return await data.json();
+    },
+  });
 
-  const loadImg = (file: File | null | undefined) => {
+  const loadImg = async (file: File | null | undefined) => {
     if (file && file.type.startsWith("image/")) {
       const reader = new FileReader();
+      console.log("file", file);
       reader.onloadend = () => {
         const base64String = reader.result as string;
-        setValue("image", base64String);
-        toast.success("Image pasted from clipboard!");
+        mutate(base64String, {
+          onSuccess: (data) => {
+            setValue("image", data?.url || "");
+            toast.success("Image pasted from clipboard!");
+          },
+        });
       };
       reader.readAsDataURL(file);
     }
@@ -50,27 +66,34 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
 
   return (
     <div className="p-4 w-full">
-      {image && (
-        <div className="mb-3 flex items-center gap-2">
-          <div className="relative">
-            <Image
-              src={image}
-              height={500}
-              width={500}
-              alt="Preview"
-              className="w-20 h-20 object-cover rounded-lg border border-zinc-700"
-            />
-            <button
-              onClick={removeImage}
-              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-base-300 flex items-center justify-center"
-              type="button"
-            >
-              <X className="size-3" />
-            </button>
-          </div>
+      {isPending ? (
+        <div className="mb-3 w-20 h-20 rounded-lg border border-zinc-700 flex justify-center items-center">
+          <span className="loading loading-spinner text-primary" />
         </div>
+      ) : (
+        <>
+          {image && (
+            <div className="mb-3 flex items-center gap-2">
+              <div className="relative">
+                <Image
+                  src={image}
+                  height={500}
+                  width={500}
+                  alt="Preview"
+                  className="w-20 h-20 object-cover rounded-lg border border-zinc-700"
+                />
+                <button
+                  onClick={removeImage}
+                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-base-300 flex items-center justify-center"
+                  type="button"
+                >
+                  <X className="size-3" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
-
       <form
         onSubmit={handleSubmit(onSendMessage)}
         className="flex items-center gap-2"
@@ -115,7 +138,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
         <button
           type="submit"
           className="btn btn-sm btn-circle"
-          disabled={!isValid}
+          disabled={!isValid || isPending}
         >
           <Send size={22} />
         </button>
