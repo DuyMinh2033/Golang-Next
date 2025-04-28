@@ -18,3 +18,7 @@ export const handleGetDetailUser = async () => {
 export const handleLogout = async ({}) => {
   return await fetcher("/auth/logout");
 };
+
+export const handleAddFriends = async (value: { email: string }) => {
+  return await fetcher("/friend/add-friend", { body: value });
+};

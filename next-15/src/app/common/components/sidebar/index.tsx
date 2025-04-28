@@ -9,6 +9,7 @@ import { useAuthStore } from "@/app/store/auth";
 import Modal from "../Modal";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { handleAddFriends } from "@/app/api/callApi";
 type UserInfo = {
   id: string;
   name: string;
@@ -45,8 +46,7 @@ const SideBar = () => {
   });
 
   const { mutate: mutateAddContact, isPending } = useMutation({
-    mutationFn: async (value: { email: string }) =>
-      fetcher("/friend/add-friend", { body: value }),
+    mutationFn: handleAddFriends,
   });
 
   const { mutate: mutateAccept, isPending: isPendingAccept } = useMutation({
@@ -63,10 +63,9 @@ const SideBar = () => {
     mutateAddContact(
       { email: value.email },
       {
-        onSuccess: (data) => toast.success(`${data?.message}`),
+        onSuccess: (data) => toast.success(data?.message),
         onError: (err) => {
-          const customError = err as { data?: { message?: string | string[] } };
-          toast.error(`${customError?.data?.message || ""}`);
+          toast.error(err.message);
         },
       }
     );
@@ -80,8 +79,7 @@ const SideBar = () => {
           toast.success(data?.message);
         },
         onError: (err) => {
-          const customError = err as { data?: { message?: string | string[] } };
-          toast.error(`${customError?.data?.message || ""}`);
+          toast.error(err?.message);
         },
       }
     );

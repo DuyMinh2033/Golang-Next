@@ -12,7 +12,7 @@ func AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tokenStr, err := c.Cookie("access_token")
 		if err != nil || tokenStr == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Missing token"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "Missing token"})
 			return
 		}
 
@@ -25,25 +25,25 @@ func AuthMiddleware() gin.HandlerFunc {
 		})
 
 		if err != nil || !token.Valid {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid token"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "Invalid token"})
 			return
 		}
 
 		claims, ok := token.Claims.(jwt.MapClaims)
 		if !ok {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid claims"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "Invalid claims"})
 			return
 		}
 
 		userID, ok := claims["user_id"].(string)
 		if !ok || userID == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Missing user ID"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "Missing user ID"})
 			return
 		}
 		rdb := utils.GetRedis()
 		cachedID, err := rdb.Get(context.Background(), "user:"+userID).Result()
 		if err != nil || cachedID != userID {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Token invalid or user not cached"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "Token invalid or user not cached"})
 			return
 		}
 		c.Set("user", userID)

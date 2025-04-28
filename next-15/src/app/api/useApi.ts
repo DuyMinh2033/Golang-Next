@@ -106,9 +106,7 @@ export async function fetcher<T = any>(
 
   if (!response.ok) {
     const errorData = await response.json();
-
-    console.log("🚀 ~ errorData:", errorData);
-    throw new Error(errorData?.error);
+    throw new Error(errorData?.message);
   }
   return response.json();
 }
