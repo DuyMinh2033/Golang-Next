@@ -19,7 +19,7 @@ const Button: React.FC<ButtonPropsType> = ({
   ...otherProps
 }) => {
   return (
-    <button className={`btn btn-${color}`} {...otherProps}>
+    <button className={`btn btn-soft btn-${color}`} {...otherProps}>
       {label}
     </button>
   );

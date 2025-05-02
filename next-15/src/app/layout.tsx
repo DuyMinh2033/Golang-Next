@@ -22,7 +22,7 @@ const geistMono = Geist_Mono({
 
 const setThemeScript = `
   try {
-    const theme = localStorage.getItem('theme') || 'light';
+    const theme = localStorage.getItem('theme') || 'cupcake';
     document.documentElement.setAttribute('data-theme', theme);
   } catch (e) {}
 `;
