@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+  frontend:
+    build:
+      context: ./Next-15
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000" # Map cổng 3000 của host với cổng 3000 của container
+    volumes:
+      - ./frontend:/app # Mount code để phát triển (tùy chọn, hữu ích khi dev)
+      - /app/node_modules # Tránh mount node_modules từ host
+    environment:
+      # Các biến môi trường cho frontend
+      - NEXT_PUBLIC_ENDPOINT=http://localhost:9000/api
+      - NEXT_PUBLIC_SECRET_KEY_SIGNATURE=SECRET_KEY_SIGNATURE
+      - NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=appchatmessage
+      - NEXT_PUBLIC_CLOUDINARY_API_KEY="974239137176546"
+      - NEXT_PUBLIC_CLOUDINARY_API_SECRET=n6iJQZzqvP1OiEcz9KN4O7zLadc
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: ./GoLang-Gin # Đường dẫn đến thư mục backend
+      dockerfile: Dockerfile
+    ports:
+      - "9000:9000"
+    volumes:
+      - ./backend:/app
+    environment:
+      - MONGO_URI=mongodb+srv://Minhtran:YHEmqO0jTFDRRi2r@cluster0.qnslove.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0
+      - PORT=9000
+      - JWT_SECRET_KEY=JWT_SECRET_KEY
+      - SECRET_KEY_SIGNATURE=SECRET_KEY_SIGNATURE
+      - FE_PORT=http://localhost:3000
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:latest # Sử dụng image Redis chính thức từ Docker Hub
+    ports:
+      - "6379:6379" # Map cổng 6379 của host với cổng 6379 của container (tùy chọn, hữu ích để truy cập Redis từ host)
+    volumes:
+      - redis_data:/data # Sử dụng volume để lưu trữ dữ liệu Redis bền vững
+
+volumes:
+  redis_data: # Định nghĩa volume để Redis lưu dữ liệu
