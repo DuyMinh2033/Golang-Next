@@ -4,10 +4,7 @@ import { Toaster } from "react-hot-toast";
 import QueryClientProviderWrapper from "./QueryClientProviderWrapper";
 import Loading from "./common/components/Loading";
 import dynamic from "next/dynamic";
-
-const Header = dynamic(() => import("./common/components/header"), {
-  loading: () => <Loading />,
-});
+import ClientHeader from "./common/components/header/ClientHeader";
 
 const AuthSyncProvider = dynamic(() => import("./common/auth"), {
   loading: () => <Loading />,
@@ -23,18 +20,28 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const setThemeScript = `
+  try {
+    const theme = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {}
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning={true}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: setThemeScript }} />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <QueryClientProviderWrapper>
-          <Header />
+          <ClientHeader />
           <AuthSyncProvider>{children}</AuthSyncProvider>
           <Toaster />
         </QueryClientProviderWrapper>
