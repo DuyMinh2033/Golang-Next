@@ -1,0 +1,23 @@
+# Ignore Go build/cache files
+*.exe
+*.out
+*.test
+*.log
+
+# Binaries
+main
+bin/
+build/
+
+# IDE/editor configs
+.vscode/
+.idea/
+*.swp
+
+# VCS
+.git
+.gitignore
+
+# Dependency cache (nếu có)
+vendor/
+

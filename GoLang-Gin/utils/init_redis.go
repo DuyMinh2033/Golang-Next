@@ -17,8 +17,9 @@ var (
 // InitConnectRedis initializes Redis connection once
 func InitConnectRedis() *redis.Client {
 	once.Do(func() {
+		addr := GetEnv("ADDR_REDIS")
 		redisClient = redis.NewClient(&redis.Options{
-			Addr:     "localhost:6379",
+			Addr:     addr,
 			Password: "",
 			DB:       0,
 		})

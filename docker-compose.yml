@@ -1,0 +1,32 @@
+version: "3.8"
+
+services:
+  redis:
+    image: redis:7
+    container_name: redis
+    ports:
+      - "6379:6379"
+
+  backend:
+    build:
+      context: ./GoLang-Gin
+      args:
+        ADDR_REDIS: redis:6379
+    container_name: backend
+    depends_on:
+      - redis
+    environment:
+      - REDIS_ADDR=redis:6379
+    ports:
+      - "9000:9000"
+
+  frontend:
+    build:
+      context: ./next-15
+      args:
+        NEXT_PUBLIC_ENDPOINT: http://backend:9000/api
+    container_name: frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
