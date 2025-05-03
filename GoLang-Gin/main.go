@@ -21,5 +21,5 @@ func main() {
 	// r.Use(middleware.VerifySignature())
 
 	routes.RegisterRoutes(r)
-	r.Run("localhost:9000")
+	r.Run(":9000")
 }
