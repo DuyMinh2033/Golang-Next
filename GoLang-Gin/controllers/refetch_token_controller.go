@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"ProjectGo/utils"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -12,7 +11,6 @@ import (
 
 func RefreshToken(c *gin.Context) {
 	refreshToken, err := c.Cookie("refresh_token")
-	fmt.Println("refreshToken", refreshToken)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Refresh token not provided"})
 		return

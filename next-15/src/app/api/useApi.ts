@@ -75,7 +75,7 @@ export async function fetcher<T = any>(
   const signed = generateSignature(body);
   const cookieStore = await cookies();
   const accessToken = cookieStore.get("access_token")?.value;
-
+  const refreshToken = cookieStore.get("refresh_token")?.value;
   const response = await fetch(`${BASE_URL}${url}`, {
     method,
     headers: {
@@ -84,7 +84,9 @@ export async function fetcher<T = any>(
         "x-signature": signed.signature,
         "x-timestamp": signed.timestamp.toString(),
       }),
-      Cookie: accessToken ? `access_token=${accessToken}` : "",
+      Cookie: accessToken
+        ? `access_token=${accessToken}; refresh_token=${refreshToken}`
+        : "",
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
     //credentials: "include",

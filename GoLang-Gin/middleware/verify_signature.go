@@ -14,9 +14,10 @@ import (
 	"time"
 )
 
+var secret = utils.GetEnv("SECRET_KEY_SIGNATURE")
+
 func VerifySignature() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		secret := utils.GetEnv("SECRET_KEY_SIGNATURE")
 		if secret == "" {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "Missing SIGNATURE_SECRET"})
 			return
