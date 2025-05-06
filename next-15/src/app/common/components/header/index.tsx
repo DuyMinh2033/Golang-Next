@@ -22,7 +22,7 @@ const Header = () => {
     mutationFn: handleLogout,
   });
   const [isToggleTheme, setIsToggleTheme] = useState(
-    !Boolean(theme && theme === "light")
+    !Boolean(theme && theme === "cupcake")
   );
   const toggleTheme = (e: ChangeEvent<HTMLInputElement>) => {
     const checked = e.target.checked;
