@@ -57,7 +57,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="h-[calc(100vh-64px)] pt-[64px] overflow-y-scroll w-full grid grid-cols-2">
+    <div className="h-[calc(100vh-64px)] mt-[64px] overflow-y-scroll w-full grid grid-cols-2">
       <div className="flex flex-col justify-center items-center p-6 sm:p-12">
         <div className="w-full max-w-md space-y-8">
           <div className="text-center mb-8">
