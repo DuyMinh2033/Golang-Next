@@ -121,18 +121,15 @@ func (uc *UserController) HandleSignIn(c *gin.Context) {
 
 // getUser
 type UserIDStruct struct {
-	ID primitive.ObjectID `bson:"_id" json:"userId"`
+	ID    primitive.ObjectID `bson:"_id" json:"userId"`
+	Name  string             `bson:"name" json:"name"`
+	Email string             `bson:"email" json:"email"`
+	Image string             `bson:"image" json:"image"`
 }
 
 func (uc *UserController) HandleGetUser(c *gin.Context) {
 	var minimalUser UserIDStruct
-	userId, exists := c.Get("user")
-	if exists {
-		constants.ResponseSuccess(c, "User authenticated from cached", gin.H{
-			"userId": userId,
-		})
-		return
-	}
+	userId, _ := c.Get("user")
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
 	userIdHex, err := primitive.ObjectIDFromHex(userId.(string))
@@ -141,15 +138,16 @@ func (uc *UserController) HandleGetUser(c *gin.Context) {
 		return
 	}
 	//optimize query db
-	projection := bson.M{"_id": 1}
-	opts := options.FindOne().SetProjection(projection)
-	err = uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex}, opts).Decode(&minimalUser)
+	err = uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex}, options.FindOne().SetProjection(bson.M{"_id": 1, "email": 1, "name": 1, "image": 1})).Decode(&minimalUser)
 	if err != nil {
 		constants.ResponseError(c, http.StatusUnauthorized, "User not found")
 		return
 	}
 	constants.ResponseSuccess(c, "User authenticated", gin.H{
 		"userId": minimalUser.ID,
+		"name":   minimalUser.Name,
+		"email":  minimalUser.Email,
+		"image":  minimalUser.Image,
 	})
 }
 

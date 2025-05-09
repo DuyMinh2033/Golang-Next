@@ -16,10 +16,14 @@ type ButtonPropsType = ButtonHTMLAttributes<HTMLButtonElement> & {
 const Button: React.FC<ButtonPropsType> = ({
   label,
   color = "primary",
+  className,
   ...otherProps
 }) => {
   return (
-    <button className={`btn btn-soft btn-${color}`} {...otherProps}>
+    <button
+      className={`btn btn-soft btn-${color} ${className}`}
+      {...otherProps}
+    >
       {label}
     </button>
   );

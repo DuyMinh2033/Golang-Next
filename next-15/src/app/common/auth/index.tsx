@@ -41,7 +41,7 @@ export default function AuthSyncProvider({
   const userId = data?.data?.userId;
   useEffect(() => {
     if (userId && !userInfo.userId) {
-      setUserInfo({ userId });
+      setUserInfo(data?.data);
     }
   }, [dataUpdatedAt]);
 
@@ -55,6 +55,11 @@ export default function AuthSyncProvider({
         break;
       case listMessageErr.invalidToken:
         mutate();
+        break;
+      default:
+        if (error?.message) {
+          toast.error(error?.message);
+        }
         break;
     }
   }, [error?.message]);

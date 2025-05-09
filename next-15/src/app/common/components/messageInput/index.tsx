@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Controller, useFormContext } from "react-hook-form";
 import { useMutation } from "@tanstack/react-query";
 import { handleUploadImg } from "@/app/api/callApi";
+import Input from "../input";
 
 export interface FormValues {
   text: string;
@@ -97,7 +98,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
             name="text"
             control={control}
             render={({ field: { value, onChange } }) => (
-              <input
+              <Input
                 value={value}
                 onChange={onChange}
                 onPaste={(e) => {
@@ -106,7 +107,7 @@ const MessageInput: React.FC<MessageInputPropsType> = ({ onSendMessage }) => {
                   loadImg(file);
                 }}
                 type="text"
-                className="w-full input input-bordered rounded-lg input-sm sm:input-md"
+                className="sm:input-md"
                 placeholder="Type a message..."
               />
             )}

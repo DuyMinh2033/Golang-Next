@@ -74,16 +74,11 @@ func NotifyForReceiver(receiverID string, msg interface{}) {
 		fmt.Printf("[Notify] Marshal error: %v\n", err)
 		return
 	}
-
 	if conn := getClient(receiverID); conn != nil {
 		if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {
 			fmt.Printf("[WebSocket] Notify failed for %s: %v\n", receiverID, err)
 			removeClient(receiverID)
-		} else {
-			fmt.Printf("[WebSocket] Message sent to %s\n", receiverID)
 		}
-	} else {
-		fmt.Printf("[WebSocket] No connection for %s\n", receiverID)
 	}
 }
 
