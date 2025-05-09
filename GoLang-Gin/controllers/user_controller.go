@@ -128,7 +128,7 @@ type UserIDStruct struct {
 }
 
 func (uc *UserController) HandleGetUser(c *gin.Context) {
-	var minimalUser UserIDStruct
+	var response UserIDStruct
 	userId, _ := c.Get("user")
 	ctx, cancel := utils.MongoCtx()
 	defer cancel()
@@ -138,17 +138,12 @@ func (uc *UserController) HandleGetUser(c *gin.Context) {
 		return
 	}
 	//optimize query db
-	err = uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex}, options.FindOne().SetProjection(bson.M{"_id": 1, "email": 1, "name": 1, "image": 1})).Decode(&minimalUser)
+	err = uc.Collection.FindOne(ctx, bson.M{"_id": userIdHex}, options.FindOne().SetProjection(bson.M{"_id": 1, "email": 1, "name": 1, "image": 1})).Decode(&response)
 	if err != nil {
 		constants.ResponseError(c, http.StatusUnauthorized, "User not found")
 		return
 	}
-	constants.ResponseSuccess(c, "User authenticated", gin.H{
-		"userId": minimalUser.ID,
-		"name":   minimalUser.Name,
-		"email":  minimalUser.Email,
-		"image":  minimalUser.Image,
-	})
+	constants.ResponseSuccess(c, "User authenticated", response)
 }
 
 func (uc *UserController) HandleLogout(c *gin.Context) {
