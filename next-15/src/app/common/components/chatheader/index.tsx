@@ -1,9 +1,17 @@
+import { viewVideoCall } from "@/app/hook/useInitSocket";
 import { useChat } from "@/app/store/useChat";
-import { X } from "lucide-react";
+import { Video, X } from "lucide-react";
+
 import Image from "next/image";
+
 const ChatHeader = () => {
   const { selectedUser, setSelectedUser } = useChat();
   const onlineUsers = ["67fb26aa93bd5440190aaaf4"];
+
+  const handleOpenVideoCall = () => {
+    viewVideoCall(selectedUser);
+  };
+
   return (
     <div className="p-2.5 border-b border-base-300">
       <div className="flex items-center justify-between">
@@ -21,7 +29,6 @@ const ChatHeader = () => {
               />
             </div>
           </div>
-
           {/* User info */}
           <div>
             <h3 className="font-medium">{selectedUser}</h3>
@@ -32,9 +39,14 @@ const ChatHeader = () => {
         </div>
 
         {/* Close button */}
-        <button onClick={() => setSelectedUser("")}>
-          <X />
-        </button>
+        <div className="flex items-center justify-center gap-5">
+          <button onClick={handleOpenVideoCall}>
+            <Video />
+          </button>
+          <button onClick={() => setSelectedUser("")}>
+            <X />
+          </button>
+        </div>
       </div>
     </div>
   );

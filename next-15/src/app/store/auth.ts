@@ -1,9 +1,9 @@
 import { create } from "zustand";
 type UserInfoType = {
   userId: string;
-  email: string;
-  image: string;
-  name: string;
+  email?: string;
+  image?: string;
+  name?: string;
 };
 type AuthState = {
   userInfo: UserInfoType;
